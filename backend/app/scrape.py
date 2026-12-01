@@ -108,6 +108,9 @@ def full(slugs: list[str] | None = None):
     ensure_stores()
     slugs = slugs or [s.slug for s in SITES + OPTIONAL]
     report: dict = {"started": datetime.utcnow().isoformat()}
+    REPORTS.mkdir(exist_ok=True)
+    # written at start so the admin can show "collection in progress"
+    (REPORTS / "scrape-full.json").write_text(json.dumps(report))
     threads = [threading.Thread(target=run_site, args=(sl, report)) for sl in slugs]
     for th in threads:
         th.start()

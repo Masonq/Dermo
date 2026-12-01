@@ -321,7 +321,8 @@ p { margin: 0; }
 .adm-err { width: 100%; display: flex; align-items: center; gap: 8px; background: var(--red-soft); color: var(--red); border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 550; text-align: left; }
 .adm-err.small { font-size: 13px; padding: 8px 10px; margin-top: 12px; }
 
-.adm { padding-bottom: 40px; }
+.adm { padding-bottom: 40px; min-width: 0; overflow-x: clip; }
+.adm-store { min-width: 0; }
 .adm-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 26px 0 16px; }
 .adm-head h1 { font-size: 30px; font-weight: 720; }
 .adm-tabs { display: inline-flex; gap: 4px; background: var(--line-2); padding: 4px; border-radius: 16px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
@@ -334,7 +335,7 @@ p { margin: 0; }
 .adm-note { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line-2); border-radius: 14px; padding: 6px 6px 6px 14px; font-size: 14px; color: var(--ink-2); }
 .adm-note > svg { color: var(--accent); flex: none; }
 .adm-note span { flex: 1; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 12px; }
 .kpi { background: var(--card); border: 1px solid var(--line-2); border-radius: 18px; padding: 16px 18px; display: grid; gap: 4px; align-content: start; }
 .kpi span { font-size: 13px; color: var(--muted); font-weight: 550; }
 .kpi b { font-size: 28px; font-weight: 740; letter-spacing: -0.03em; line-height: 1.1; }
@@ -366,16 +367,16 @@ p { margin: 0; }
 .adm-store-name { display: grid; gap: 2px; min-width: 0; }
 .adm-store-name b { font-size: 17px; }
 .adm-store-name a { font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
-.adm-store-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+.adm-store-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .adm-store-stats > div { background: var(--bg); border-radius: 12px; padding: 10px; display: grid; gap: 2px; min-width: 0; }
 .adm-store-stats b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .adm-store-stats span { font-size: 12px; color: var(--muted); }
-.adm-store-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 12px; margin-top: 16px; align-items: end; }
-.fld { display: grid; gap: 6px; }
+.adm-store-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 12px; margin-top: 16px; align-items: end; }
+.fld { display: grid; gap: 6px; min-width: 0; }
 .fld > span { font-size: 13px; font-weight: 600; color: var(--muted); }
 .fld-in { display: flex; align-items: center; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 0 12px; }
 .fld-in:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 3px var(--accent-soft); }
-.fld-in input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 16px; font-weight: 600; background: none; }
+.fld-in input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; font-size: 16px; font-weight: 600; background: none; }
 .fld-in em { font-style: normal; font-size: 13px; color: var(--muted); font-weight: 600; }
 .switch { display: flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 550; height: 40px; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
@@ -458,12 +459,12 @@ p { margin: 0; }
   .adm-tabs { display: flex; }
   .adm-tabs button { flex: 1; justify-content: center; padding: 0 10px; }
   .adm-cols { grid-template-columns: 1fr; }
-  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .kpi { padding: 14px; }
   .kpi b { font-size: 24px; }
-  .adm-store-stats { grid-template-columns: 1fr 1fr; }
+  .adm-store-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adm-store-form .switch { grid-column: 1 / -1; }
   .adm-store-form .btn { grid-column: 1 / -1; justify-self: stretch; }
-  .adm-pair-cols { grid-template-columns: 1fr; }
+  .adm-pair-cols { grid-template-columns: minmax(0, 1fr); }
   .adm-pair-act .btn { flex: 1 1 100%; }
 }
