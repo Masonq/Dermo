@@ -1,8 +1,8 @@
-import { IconCheck, IconChevronLeft, IconChevronRight } from '@tabler/icons-react'
+import { IconCheck, IconChevronLeft, IconChevronRight, IconLayoutGrid } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 
-type Cat = { k: string; l: string; n: number; i: string }
+type Cat = { k: string; l: string; n: number; i: string; f?: boolean }
 
 /** Category tiles with a real photo: the best deal of each category in the visitor's size. */
 export default function CatRail({ base, selected, onChange }: { base: URLSearchParams; selected: string[]; onChange: (v: string[]) => void }) {
@@ -60,28 +60,26 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
       <div className="cats-row" ref={row} onScroll={measure}>
         <button className={'cat' + (selected.length === 0 ? ' on' : '')} onClick={() => onChange([])}>
           <span className="cat-ph all">
-            <span className="cat-mosaic">
-              {data.cats.slice(0, 4).map((c) => (c.i ? <img key={c.k} src={c.i} alt="" loading="lazy" /> : <i key={c.k} />))}
-            </span>
+            <IconLayoutGrid size={26} stroke={1.8} />
             <b>Sve</b>
+            <span className="cat-n">{data.total.toLocaleString('sr-RS')}</span>
           </span>
           <span className="cat-l">Sve ponude</span>
-          <span className="cat-n">{data.total.toLocaleString('sr-RS')}</span>
         </button>
         {data.cats.map((c, i) => {
           const on = selected.includes(c.k)
           return (
             <button key={c.k} className={'cat' + (on ? ' on' : '')} onClick={() => toggle(c.k)} style={{ ['--i' as string]: i }} aria-pressed={on}>
-              <span className="cat-ph">
+              <span className={'cat-ph' + (c.f ? ' contain' : '')}>
                 {c.i && <img src={c.i} alt="" loading="lazy" />}
                 {on && (
                   <i className="cat-ok">
                     <IconCheck size={14} stroke={3} />
                   </i>
                 )}
+                <span className="cat-n">{c.n.toLocaleString('sr-RS')}</span>
               </span>
               <span className="cat-l">{c.l}</span>
-              <span className="cat-n">{c.n.toLocaleString('sr-RS')}</span>
             </button>
           )
         })}

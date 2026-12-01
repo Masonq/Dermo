@@ -57,7 +57,7 @@ async function get<T>(url: string): Promise<T> {
 export const api = {
   meta: () => get<Meta>('/api/meta'),
   feed: (q: URLSearchParams) => get<{ total: number; page: number; items: Card[] }>('/api/feed?' + q.toString()),
-  cats: (q: URLSearchParams) => get<{ total: number; cover: string; cats: { k: string; l: string; n: number; i: string }[] }>('/api/cats?' + q.toString()),
+  cats: (q: URLSearchParams) => get<{ total: number; cover: string; cats: { k: string; l: string; n: number; i: string; f?: boolean }[] }>('/api/cats?' + q.toString()),
   trends: (q: URLSearchParams) => get<Trend[]>('/api/trends?' + q.toString()),
   pulse: (q: URLSearchParams) => get<{ new: number; hits: number; drop: Card | null }>('/api/pulse?' + q.toString()),
   trending: (q: URLSearchParams) => get<Card[]>('/api/trending?' + q.toString()),

@@ -211,19 +211,22 @@ def cats(g: str = "", store: str = "", brand: str = "", color: str = "", pmin: i
         counts = dict(s.execute(select(Product.category, func.count()).where(*w).group_by(Product.category)).all())
         covers: dict[str, str] = {}
         if engine_is_pg():
-            rows = s.execute(select(Product.category, Product.image).where(*w, Product.image != "")
+            rows = s.execute(select(Product.category, Product.image, Store.slug).join(Store, Store.id == Product.store_id)
+                             .where(*w, Product.image != "")
                              .distinct(Product.category).order_by(Product.category, Product.discount.desc(), Product.id)).all()
-            covers = {c: i for c, i in rows}
+            covers = {c: (_img(i), sl in CONTAIN) for c, i, sl in rows}
         else:
             for c in counts:
-                covers[c] = s.scalar(select(Product.image).where(*w, Product.category == c, Product.image != "")
-                                     .order_by(Product.discount.desc()).limit(1)) or ""
+                row = s.execute(select(Product.image, Store.slug).join(Store, Store.id == Product.store_id)
+                                .where(*w, Product.category == c, Product.image != "").order_by(Product.discount.desc()).limit(1)).first()
+                covers[c] = (_img(row[0]), row[1] in CONTAIN) if row else ("", False)
         total = sum(counts.values())
         best = s.scalar(select(Product.image).where(*w, Product.image != "").order_by(Product.discount.desc()).limit(1))
         return {
             "total": total,
             "cover": best or "",
-            "cats": [{"k": k, "l": CATEGORY_LABELS[k], "n": counts[k], "i": covers.get(k, "")}
+            "cats": [{"k": k, "l": CATEGORY_LABELS[k], "n": counts[k], "i": covers.get(k, ("", False))[0],
+                      "f": covers.get(k, ("", False))[1]}
                      for k in CATEGORY_LABELS if counts.get(k)],
         }
 
