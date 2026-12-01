@@ -128,13 +128,70 @@ _CYR = dict(zip(
 def cyr2lat(s: str) -> str:
     return "".join(_CYR.get(c, c) for c in s)
 
+# wider catalogue: pharmacy & drugstore brands (cosmetics, supplements, baby, oral care, devices)
+_MORE = """
+Avène Eau Thermale|Uriage Eau Thermale|Ducray|Galénic|Darphin|Clinique|Estée Lauder|Lancôme|Shiseido|Clarins|Sisley|Payot|Decléor|Dermalogica|Paula's Choice|Mixa|Dove|Rexona|Nivea Men|Garnier Fructis|Elseve|Schwarzkopf|Syoss|Gliss|Pantene|Head & Shoulders|Herbal Essences|Palmolive|Colgate|Sensodyne|Parodontax|Oral-B|Elmex|Aronal|Meridol|Lacalut|Curaprox|Listerine|Signal|Corega|Gillette|Wilkinson|Veet|Durex|Lactacyd|Saforelle|Multi-Gyn|Femfresh|Always|Tampax|O.B.|Libresse|Carefree|Pampers|Huggies|Babylove|Bübchen|Johnson's|Chicco|Avent|Philips Avent|NUK|MAM|Tommee Tippee|Canpol|Lovi|Hipp|Bebivita|Aptamil|Nutrilon|Humana|Milupa|Nestlé|Holle|Sebamed Baby|Weleda|Mustela Bebe|Linola|Bioderma Atoderm|Dermedic|Iwostin|Pharmaceris|Ziaja|Eveline|Bielenda|Floslek|Vivax|Afrodita|Fitofarm|Biofarm|Pharmanova|Esensa|Hemofarm|Galenika|Abela|Prirodna Apoteka|Dr Viton|BiVits|Bivits|Solgar|Jamieson|Now Foods|Doppelherz|Centrum|Supradyn|Pharmaton|Berocca|Magne B6|Magnezin|Pharmalife|Pharma Life|Natural Wealth|Nature's Bounty|Swanson|Vitabiotics|Pregnacare|Wellwoman|Wellman|Perfectil|Feroglobin|Osteocare|Alkaloid|Medex|Terranova|Ecomer|Bulardi|Flobian|Lactogyn|Probiotic|Biogaia|Enterogermina|Linex|Multilac|Fortinn|Fortinn Gel|Ostrovit|Olimp|Maxler|Inpharm|Urimil|Probotanic|Sanatio|Valerijana|Herbiko|Kalbiotik|Golamir|Livsane|Omron|Microlife|Beurer|Medisana|Rossmax|Hansaplast|Pic Solution|Tena|Seni|Lierac Paris|Bioten|Schauma|Fa|Adidas|Axe|Old Spice|Nivea Sun|Garnier Ambre Solaire|Delial|Piz Buin|Vichy Capital Soleil|Eau Thermale Jonzac|Bioderma Photoderm|Neostrata|Skinceuticals|Murad|Kiehl's|Origins|Benefit|Maybelline|L'Oréal|Max Factor|Essence|Catrice|Rimmel|Revlon|Bourjois|Deborah|Pupa|Golden Rose|Flormar|Note|Seventeen|Wet n Wild|NYX|MAC|Dior|Chanel|Yves Saint Laurent|Giorgio Armani|Hugo Boss|Calvin Klein|Versace|Dolce & Gabbana|Lacoste|Davidoff|Bruno Banani|Mexx|s.Oliver|Moschino|Paco Rabanne|Jean Paul Gaultier|Carolina Herrera|Prada|Gucci|Burberry|Tom Ford|Narciso Rodriguez|Valentino|Kenzo|Issey Miyake|Nina Ricci|Montblanc|Azzaro|Bvlgari|Cacharel|Escada|Elizabeth Arden|Lancaster|Collistar|Erborian|Garnier Skin Active|L'Erbolario|Bottega Verde|Yves Rocher|The Body Shop|Le Petit Marseillais|Fa Men|Mivolis|Balea|Alverde|SebaMed|Eubos|Hirudoid|Lioton|Flebaven|Cicatricure|Mederma|Contractubex|Kelo-cote|Dermatix|Bio-Oil|Palmer's|Mama Mio|Elancyl|Somatoline|Collagen|Kolagen|Imedeen|Skinexpert|Inneov|Phyto Paris|Priorin|Pantogar|Vitalis|Revalid|Hair Volume|Biotin
+"""
+for _n in [x.strip() for x in _MORE.split("|") if x.strip()]:
+    _k = re.sub(r"[^a-z0-9]+", " ", fold(_n)).strip()
+    _have = [a for al in BRANDS.values() for a in al]
+    # skip sub-lines of a brand we already know ("Avène Eau Thermale" is Avène)
+    if _n not in BRANDS and _k not in _have and not any(_k.startswith(a + " ") for a in _have):
+        BRANDS[_n] = [_k]
+for _n in ("Note", "Essence", "Signal", "Benefit", "Origins", "Probiotic", "Collagen", "Kolagen", "Biotin", "Hair Volume", "Fortinn Gel", "Bivits", "Pharma Life"):
+    BRANDS.pop(_n, None)
+BRANDS["BiVits"] = ["bivits", "bi vits"]
+BRANDS["Pharmalife"] = ["pharmalife", "pharma life"]
+
+_ALIASES = sorted(((a, b) for b, al in BRANDS.items() for a in al), key=lambda x: -len(x[0]))
+
 
 def find_brand(*texts: str) -> str:
+    """Known brand that appears earliest in the first text that has one (longer alias wins a tie)."""
     for t in texts:
         f = " " + re.sub(r"[^a-z0-9]+", " ", fold(t)) + " "
+        best = None
         for alias, brand in _ALIASES:
-            if f" {alias} " in f:
-                return brand
+            i = f.find(f" {alias} ")
+            if i >= 0 and (best is None or i < best[0]):
+                best = (i, brand)
+        if best:
+            return best[1]
+    return ""
+
+
+# first words that are product types, not brands
+_GENERIC_START = {
+    "krema", "krem", "gel", "sprej", "sapun", "sampon", "serum", "ulje", "mleko", "losion", "balzam", "maska", "set",
+    "paket", "poklon", "tablete", "kapsule", "kapi", "sirup", "caj", "pasta", "cetkica", "vodica", "flaster",
+    "toplomer", "pelene", "maramice", "vlazne", "deciji", "decija", "bebi", "baby", "dodatak", "vitamin", "magnezijum",
+    "cink", "gvozdje", "omega", "probiotik", "kolagen", "melem", "mast", "tecni", "tecnost", "rastvor", "uloske",
+    "tamponi", "kondomi", "dezodorans", "parfem", "toaletna", "pena", "piling", "tonik", "micelarna", "termalna",
+    "ruz", "maskara", "puder", "lak", "olovka", "senka", "korektor", "akcija", "novo", "gratis", "mini", "travel",
+}
+
+
+def _nice(w: str) -> str:
+    return w if (len(w) <= 4 and w.isupper()) or any(c.isupper() for c in w[1:-1]) and not w.isupper() else w[:1].upper() + w[1:].lower()
+
+
+def guess_brand(title: str, hint: str = "") -> str:
+    """Brand for products outside the known list. Shops often fill the brand field with the
+    manufacturer or distributor ("Queisser Pharma" for Doppelherz), so the title wins:
+    the hint is used only when it is actually named in the title, or the title gives nothing."""
+    hint = re.sub(r"\s+", " ", (hint or "").strip())
+    if len(hint) > 40 or re.search(r"\d{3,}", hint):
+        hint = ""
+    ft = " " + re.sub(r"[^a-z0-9]+", " ", fold(title)) + " "
+    if hint:
+        fh = re.sub(r"[^a-z0-9]+", " ", fold(hint)).strip()
+        if fh and f" {fh} " in ft:
+            return find_brand(hint) or " ".join(_nice(w) for w in hint.split())
+    words = re.findall(r"[A-Za-zÀ-žА-я][\w'&.+-]*", strip_shop(title or ""))
+    if words and fold(words[0]) not in _GENERIC_START and len(words[0]) >= 3:
+        return _nice(words[0])
+    if hint:
+        return find_brand(hint) or " ".join(_nice(w) for w in hint.split())
     return ""
 
 
@@ -251,6 +308,12 @@ def slugify(s: str) -> str:
 
 
 CATEGORIES = [
+    ("suplementi", ["kapsula", "kapsule", "tableta", "tablete", "vitamin", "magnezijum", "cink", "gvozdje", "probiotik",
+                    "omega 3", "kolagen", "dodatak ishrani", "sumece", "kesica", "kesice", "ampula", "ampule", "sirup", "multivitamin"]),
+    ("zubi", ["pasta za zube", "cetkica za zube", "zubna", "zube", "vodica za usta", "konac za zube", "proteza", "oralna", "toothpaste"]),
+    ("zdravlje", ["flaster", "flasteri", "toplomer", "merac pritiska", "aparat za pritisak", "inhalator", "aspirator", "zavoj",
+                  "gaza", "test za trudnocu", "kondom", "lubrikant", "steznik", "carape", "jastucic", "pelene za odrasle", "glukometar"]),
+    ("sminka", ["maskara", "ruz", "karmin", "puder", "korektor", "senka", "olovka za", "lak za nokte", "tus za oci", "rumenilo", "highlighter", "primer", "bb krema", "cc krema"]),
     ("sunce", ["spf", "anthelios", "photoderm", "capital soleil", "sun", "suncanje", "solaire", "heliocare", "ideal soleil"]),
     ("kosa", ["sampon", "kosa", "kose", "dercos", "regenerator", "hair", "kerium", "anaphase", "vlasiste"]),
     ("bebe", ["bebe", "baby", "beba", "deca", "dete", "decija", "mustela", "pelene"]),

@@ -1,4 +1,3 @@
-import { IconSun, IconMoodSmile, IconDroplet, IconBath, IconSparkles, IconBabyCarriage, IconFlower, IconCategory } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IconArrowRight, IconBarcode, IconListDetails, IconShoppingCartCheck, IconBolt } from '@tabler/icons-react'
@@ -44,9 +43,14 @@ function Floaters({ items }: { items: Card[] }) {
   )
 }
 
-const CAT_ICON: Record<string, [typeof IconSun, string]> = {
-  sunce: [IconSun, '#ff8a00'], lice: [IconMoodSmile, '#0c6cf2'], ciscenje: [IconDroplet, '#0fa3b1'], telo: [IconBath, '#8b5cf6'],
-  kosa: [IconSparkles, '#e2366b'], bebe: [IconBabyCarriage, '#12a150'], korea: [IconFlower, '#f43f5e'], ostalo: [IconCategory, '#64748b'],
+// 3D category icons: Microsoft Fluent Emoji (MIT), see assets/cat/LICENSE-fluentui-emoji.txt
+const CAT_PIC = Object.fromEntries(
+  Object.entries(import.meta.glob('../assets/cat/*.webp', { eager: true, import: 'default' }) as Record<string, string>)
+    .map(([k, v]) => [k.split('/').pop()!.replace('.webp', ''), v]),
+)
+const CAT_TINT: Record<string, string> = {
+  lice: '#ffe9d6', sunce: '#fff3c4', ciscenje: '#ffe3f1', telo: '#ffeef0', kosa: '#efe7ff', bebe: '#ffece0',
+  suplementi: '#ffe5e8', sminka: '#ffe4ea', zubi: '#e3f1ff', zdravlje: '#e1f0ff', korea: '#ffe6ef', ostalo: '#fff4d6',
 }
 
 export default function Home() {
@@ -71,8 +75,8 @@ export default function Home() {
       {meta && meta.categories.length > 0 && (
         <div className="cats">
           {meta.categories.map((c, i) => (
-            <Link key={c.slug} className="cat" to={`/s?cat=${c.slug}`} style={{ ['--i' as string]: i, ['--c' as string]: (CAT_ICON[c.slug] || CAT_ICON.ostalo)[1] }}>
-              <span className="cat-ic">{c.image ? <Img src={c.image} alt="" /> : (() => { const I = (CAT_ICON[c.slug] || CAT_ICON.ostalo)[0]; return <I size={26} stroke={1.8} /> })()}</span>
+            <Link key={c.slug} className="cat" to={`/s?cat=${c.slug}`} style={{ ['--i' as string]: i, ['--c' as string]: CAT_TINT[c.slug] || '#eef2f8' }}>
+              <span className="cat-ic"><img src={CAT_PIC[c.slug] || CAT_PIC.ostalo} alt="" /></span>
               <span className="cat-name">{t(('cat_' + c.slug) as Key)}</span>
               <small>{num(c.count)}</small>
             </Link>

@@ -34,12 +34,13 @@ class DSU:
 
 
 def rebuild(s) -> dict:
-    from .normalize import make_key, parse_size, promo_info
+    from .normalize import make_key, parse_size, promo_info, find_brand
     offers = s.scalars(select(Offer)).all()
     # normalisation rules improve over time: recompute keys from the stored titles
     for o in offers:
         if o.price is not None and o.price < 50:
             o.price = None  # free samples / gifts ("0,01 RSD") are not real prices
+        o.brand = (find_brand(o.title) or o.brand or "")[:60]  # the brand list grows over time
         o.size = parse_size(o.title)[0]
         o.promo, o.units = promo_info(o.title)
         o.key = make_key(o.title, o.brand, o.size)[:300]

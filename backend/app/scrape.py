@@ -47,7 +47,8 @@ def save_items(slug: str, items, report: dict):
                     o = Offer(store_id=st.id, url=it.url, title=it.title)
                     s.add(o)
                 o.title = it.title[:300]
-                o.brand = it.brand
+                o.brand = it.brand[:60]
+                o.ref = (it.ref or o.ref or None) and (it.ref or o.ref)[:40]
                 o.ean = it.ean or o.ean
                 o.size = size
                 o.key = make_key(it.title, it.brand, size)[:300]

@@ -1,28 +1,42 @@
-"""Shops we read. Big chains that block automated visitors (Benu, Dr.Max,
-Lilly, Srbotrade) are not scraped — they are invited to send a product feed."""
+"""Shops we read: online pharmacies and drugstores with open catalogues.
+Big chains that block automated visitors (Benu, Dr.Max, Lilly, Srbotrade) are
+not scraped — they are invited to send a product feed."""
 import re
 
-from .base import Site, brand_in_url, opencart_old, opencart_stock, first_del_after, merchantpro_old
-
-
-def _jankovic_ok(u: str) -> bool:
-    return brand_in_url(u)
+from .base import Site, opencart_old, opencart_stock, first_del_after, merchantpro_old
 
 
 def _markfarm_ok(u: str) -> bool:
-    return "/product/" in u and brand_in_url(u)
+    return "/product/" in u
 
 
-def _alba_ok(u: str) -> bool:
-    return brand_in_url(u)
+def _jasmin_ok(u: str) -> bool:
+    # Magento: products are one level deep ("/name.html"); deeper paths are category pages
+    path = re.sub(r"^https?://[^/]+", "", u)
+    return path.endswith(".html") and path.count("/") == 1
 
 
 SITES: list[Site] = [
     Site("jankovic", "Apoteka Janković", "https://www.apotekajankovic.rs", "html",
-         sitemaps=["https://www.apotekajankovic.rs/sitemap.xml"], url_ok=_jankovic_ok,
+         sitemaps=["https://www.apotekajankovic.rs/sitemap.xml"],
          old_price=opencart_old, stock=opencart_stock, delay=1.5),
-    Site("onlinea", "Apoteka Onlinea", "https://www.apoteka-online.rs", "woo", delay=1.0),
-    Site("alba", "Apoteka Alba", "https://shop.apotekaalba.rs", "woo", delay=1.0),
+    Site("onlinea", "Apoteka Onlinea", "https://www.apoteka-online.rs", "woo", delay=1.0, cart="woo"),
+    Site("alba", "Apoteka Alba", "https://shop.apotekaalba.rs", "woo", delay=1.0, cart="woo"),
+    Site("milica", "Apoteka Milica", "https://www.apotekamilica.rs", "woo", delay=1.0, cart="woo"),
+    Site("zdravkoteka", "Zdravkoteka", "https://zdravkoteka.rs", "woo", delay=1.0, cart="woo"),
+    Site("apolo", "Apoteka Apolo", "https://apoteka-apolo.rs", "woo", delay=1.0, cart="woo"),
+    Site("beograd", "Apoteka Beograd", "https://shop.apotekabeograd.co.rs", "woo", delay=1.0, cart="woo"),
+    Site("imed", "iMed", "https://imed.rs", "shopify", delay=1.5, cart="shopify"),
+    Site("eapoteka", "e-Apoteka", "https://www.e-apoteka.rs", "html",
+         sitemaps=["https://www.e-apoteka.rs/product-sitemap.xml"], delay=1.5),
+    Site("flos", "Apoteka Flos", "https://www.apotekaflos.rs", "html",
+         sitemaps=["https://www.apotekaflos.rs/sitemap.xml"],
+         old_price=opencart_old, stock=opencart_stock, delay=1.5),
+    Site("webapoteka", "Webapoteka", "https://www.webapoteka.rs", "html",
+         sitemaps=["https://www.webapoteka.rs/index.php?route=extension/feed/google_sitemap"],
+         old_price=opencart_old, stock=opencart_stock, delay=1.5),
+    Site("jasmin", "Jasmin", "https://www.jasmin.rs", "html",
+         sitemaps=["https://jasmin.rs/sitemap.xml"], url_ok=_jasmin_ok, delay=1.5),
     Site("adonis", "Adonis apoteka", "https://www.adonisapoteka.rs", "html",
          sitemaps=["https://www.adonisapoteka.rs/sitemap.xml"],
          old_price=opencart_old, stock=opencart_stock, delay=1.5),

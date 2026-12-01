@@ -15,7 +15,7 @@ from typing import Callable, Iterator
 import httpx
 
 from ..config import USER_AGENT
-from ..normalize import find_brand, parse_price, valid_ean, fold, _ALIASES
+from ..normalize import find_brand, guess_brand, parse_price, valid_ean, fold, _ALIASES
 
 
 @dataclass
@@ -28,6 +28,7 @@ class Item:
     brand: str = ""
     in_stock: bool = True
     image: str = ""
+    ref: str = ""  # shop's own product/variant id (for handing a basket over)
 
 
 class Fetcher:
@@ -73,6 +74,35 @@ class Fetcher:
             return json.loads(t)
         except ValueError:
             return None
+
+
+def robots_rules(f: Fetcher, base: str) -> list[str]:
+    """Disallow patterns for user-agent * (wildcards supported); [] when robots.txt is absent."""
+    txt = f.get(base.rstrip("/") + "/robots.txt") or ""
+    rules: list[str] = []
+    active = False
+    for line in txt.splitlines():
+        line = line.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        k, v = (x.strip() for x in line.split(":", 1))
+        k = k.lower()
+        if k == "user-agent":
+            active = v == "*" or "dermocenabot" in v.lower()
+        elif k == "disallow" and active and v:
+            rules.append(v)
+    return rules
+
+
+def robots_allows(rules: list[str], url: str) -> bool:
+    path = re.sub(r"^https?://[^/]+", "", url) or "/"
+    for r in rules:
+        rx = "^" + re.escape(r).replace(r"\*", ".*")
+        if rx.endswith(r"\$"):
+            rx = rx[:-2] + "$"
+        if re.match(rx, path):
+            return False
+    return True
 
 
 def sitemap_urls(f: Fetcher, url: str, depth: int = 0) -> list[str]:
@@ -141,7 +171,11 @@ def _offer(p: dict) -> dict:
     return o
 
 
-def item_from_ld(url: str, page: str) -> Item | None:
+# medicines are not compared: categories that say so are skipped
+MEDICINE = re.compile(r"\blek(?:ovi|ova)?\b|bez recepta|\botc\b|na recept", re.I)
+
+
+def item_from_ld(url: str, page: str, guess: bool = False) -> Item | None:
     prods = ld_products(page)
     if not prods:
         return None
@@ -155,7 +189,10 @@ def item_from_ld(url: str, page: str) -> Item | None:
     brand = p.get("brand")
     if isinstance(brand, dict):
         brand = brand.get("name")
-    brand = find_brand(title, str(brand or ""), str(p.get("manufacturer") or ""), url)
+    if MEDICINE.search(fold(htmlmod.unescape(str(p.get("category") or "")))):
+        return None
+    ld_brand = str(brand or "")
+    brand = find_brand(title) or (guess_brand(title, ld_brand) if guess else find_brand(ld_brand, url))
     ean = None
     for k in ("gtin13", "gtin", "gtin12", "ean", "sku", "mpn"):
         ean = valid_ean(p.get(k)) or valid_ean(o.get(k))
@@ -180,19 +217,23 @@ class Site:
     slug: str
     name: str
     url: str
-    kind: str  # "woo" (public WooCommerce Store API) or "html" (sitemap + product pages)
+    kind: str  # "woo" (public WooCommerce Store API), "shopify" (public products.json) or "html" (sitemap + product pages)
     sitemaps: list[str] = field(default_factory=list)
-    url_ok: Callable[[str], bool] = brand_in_url
+    url_ok: Callable[[str], bool] = lambda u: True  # which sitemap URLs are product pages
     old_price: Callable[[str], float | None] = lambda page: None
     stock: Callable[[str], bool | None] = lambda page: None
     delay: float = 1.5
     delivery_fee: float | None = None
     free_from: float | None = None
+    everything: bool = True  # whole catalogue (minus medicines), not only the known-brand list
+    cart: str | None = None  # how a basket can be handed over: "woo" (?add-to-cart=ID) or "shopify" (/cart/ID:QTY)
 
     def collect(self, limit: int | None = None) -> Iterator[Item]:
         f = Fetcher(self.delay)
         if self.kind == "woo":
             yield from self._woo(f, limit)
+        elif self.kind == "shopify":
+            yield from self._shopify(f, limit)
         else:
             yield from self._html(f, limit)
         self.errors = f.errors
@@ -206,8 +247,11 @@ class Site:
             for x in data:
                 title = htmlmod.unescape(x.get("name") or "")
                 url = x.get("permalink") or ""
-                brands = " ".join(b.get("name", "") for b in x.get("brands", []) or [])
-                brand = find_brand(title, brands, url)
+                brands = " ".join(htmlmod.unescape(b.get("name", "")) for b in x.get("brands", []) or [])
+                cats = " ".join(htmlmod.unescape(c.get("name", "")) for c in x.get("categories", []) or [])
+                if MEDICINE.search(fold(cats)):
+                    continue
+                brand = find_brand(title) or (guess_brand(title, brands) if self.everything else find_brand(brands, url))
                 if not brand:
                     continue
                 pr = x.get("prices") or {}
@@ -220,7 +264,7 @@ class Site:
                 yield Item(
                     url=url, title=title, price=price,
                     old_price=reg if reg and reg > price * 1.005 else None,
-                    ean=valid_ean(x.get("sku")), brand=brand,
+                    ean=valid_ean(x.get("sku")), brand=brand, ref=str(x.get("id") or ""),
                     in_stock=bool(x.get("is_in_stock", True)),
                     image=imgs[0].get("src", "") if imgs else "",
                 )
@@ -230,14 +274,52 @@ class Site:
             if len(data) < 100:
                 break
 
+    def _shopify(self, f: Fetcher, limit):
+        n = 0
+        for page in range(1, 200):
+            data = f.json(f"{self.url}/products.json?limit=250&page={page}")
+            prods = (data or {}).get("products") or []
+            if not prods:
+                break
+            for x in prods:
+                title = htmlmod.unescape(x.get("title") or "")
+                if MEDICINE.search(fold((x.get("product_type") or "") + " " + " ".join(x.get("tags") or []))):
+                    continue
+                vendor = x.get("vendor") or ""
+                brand = find_brand(title) or (guess_brand(title, vendor) if self.everything else find_brand(vendor))
+                if not brand:
+                    continue
+                imgs = x.get("images") or []
+                variants = x.get("variants") or []
+                for v in variants[:6]:
+                    price = parse_price(v.get("price"))
+                    if not price:
+                        continue
+                    cmp = parse_price(v.get("compare_at_price"))
+                    vt = v.get("title") or ""
+                    full = title if not vt or vt.lower() in ("default title", "default") else f"{title} {vt}"
+                    yield Item(
+                        url=f"{self.url}/products/{x.get('handle')}" + (f"?variant={v.get('id')}" if len(variants) > 1 else ""),
+                        title=full, price=price, old_price=cmp if cmp and cmp > price * 1.005 else None,
+                        ean=valid_ean(v.get("barcode")) or valid_ean(v.get("sku")), brand=brand,
+                        in_stock=bool(v.get("available", True)),
+                        image=imgs[0].get("src", "") if imgs else "", ref=str(v.get("id") or ""),
+                    )
+                    n += 1
+                    if limit and n >= limit:
+                        return
+            if len(prods) < 250:
+                break
+
     def _html(self, f: Fetcher, limit):
         urls: list[str] = []
         for sm in self.sitemaps:
             urls.extend(sitemap_urls(f, sm))
+        rules = robots_rules(f, self.url)
         seen = set()
         todo = []
         for u in urls:
-            if u in seen or not self.url_ok(u):
+            if u in seen or not robots_allows(rules, u) or not self.url_ok(u) or not (self.everything or brand_in_url(u)):
                 continue
             seen.add(u)
             todo.append(u)
@@ -247,7 +329,7 @@ class Site:
             page = f.get(u)
             if not page:
                 continue
-            it = item_from_ld(u, page)
+            it = item_from_ld(u, page, guess=self.everything)
             if not it or not it.brand:
                 continue
             old = self.old_price(page)

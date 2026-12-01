@@ -15,7 +15,8 @@ from .config import REPORTS, LOGOS
 from .normalize import fold, valid_ean, CATEGORIES, strip_shop
 
 app = FastAPI(title="Dermo API", docs_url=None, redoc_url=None)
-CATS = [c for c, _ in CATEGORIES] + ["korea", "ostalo"]
+# display order of category tiles
+CATS = ["lice", "sunce", "ciscenje", "telo", "kosa", "bebe", "suplementi", "sminka", "zubi", "zdravlje", "korea", "ostalo"]
 FRESH_DAYS = 3
 
 
@@ -40,11 +41,6 @@ def visible():
     return and_(Product.n_offers > 0, Product.min_price.is_not(None))
 
 
-# a typical product per category, so the tile photo is obviously "that" category
-CAT_HERO = {"sunce": "anthelios", "kosa": "sampon", "bebe": "baby", "telo": "lipikar", "ciscenje": "micelarna",
-            "lice": "serum", "suplementi": "magnezijum", "zubi": "pasta za zube", "sminka": "maskara"}
-
-
 @app.get("/api/meta")
 def meta():
     with session() as s:
@@ -57,19 +53,11 @@ def meta():
         multi = s.scalar(select(func.count()).select_from(Product).where(visible(), Product.n_offers > 1))
         offers = s.scalar(select(func.count()).select_from(Offer).where(Offer.last_seen >= fresh_cut()))
         updated = s.scalar(select(func.max(Store.last_run)))
-        # a real product photo for each category tile (the most compared product with a picture)
-        cat_img = {}
-        for c in CATS:
-            if cats.get(c):
-                q = select(Product.image).where(visible(), Product.category == c, Product.image != "")
-                hero = CAT_HERO.get(c)
-                img = s.scalar(q.where(Product.search.like(f"%{hero}%")).order_by(desc(Product.n_offers)).limit(1)) if hero else None
-                cat_img[c] = img or s.scalar(q.order_by(desc(Product.n_offers), desc(Product.best_discount)).limit(1)) or ""
         return {
             "stores": [{"slug": x.slug, "name": x.name, "url": x.url, "delivery": x.delivery_fee,
                         "free_from": x.free_from, "items": x.last_ok} for x in stores if x.last_ok],
             "brands": [{"name": b, "count": c} for b, c in brands],
-            "categories": [{"slug": c, "count": cats.get(c, 0), "image": cat_img.get(c, "")} for c in CATS if cats.get(c)],
+            "categories": [{"slug": c, "count": cats.get(c, 0)} for c in CATS if cats.get(c)],
             "total": total, "compared": multi, "offers": offers,
             "updated": updated.isoformat() + "Z" if updated else None,
         }

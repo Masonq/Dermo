@@ -69,6 +69,7 @@ class Offer(Base):
     promo: Mapped[str] = mapped_column(String(80), default="")
     in_stock: Mapped[bool] = mapped_column(Boolean, default=True)
     pinned: Mapped[bool] = mapped_column(Boolean, default=False)  # match fixed by admin
+    ref: Mapped[str | None] = mapped_column(String(40), nullable=True)  # shop's product/variant id (basket hand-over)
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=now)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
     store: Mapped[Store] = relationship()
