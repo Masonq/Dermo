@@ -75,6 +75,9 @@ def save_items(slug: str, items, report: dict):
     return n
 
 
+_match_lock = threading.Lock()
+
+
 def run_site(slug: str, report: dict):
     site = BY_SLUG[slug]
     t = time.time()
@@ -90,6 +93,14 @@ def run_site(slug: str, report: dict):
         st.last_run = datetime.utcnow()
         if ok:
             st.last_ok = ok
+    # each finished shop shows up on the site right away, without waiting for the slowest one
+    if ok:
+        with _match_lock:
+            try:
+                with session() as s:
+                    rebuild(s)
+            except Exception as e:
+                report[slug]["match_error"] = repr(e)[:200]
 
 
 def full(slugs: list[str] | None = None):
