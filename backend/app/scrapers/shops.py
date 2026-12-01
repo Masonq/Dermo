@@ -23,6 +23,7 @@ _ZARA_SKIP = re.compile(
     r"divider|beauty|parfem|kozmetik|campaign|video|the guides|about|pop ups|prodavnic",
     re.I,
 )
+_HIT = re.compile(r"best ?sell|najpopular|najprodav|najcesce|top ?sell")
 _ZARA_ALL = re.compile(r"(pregledajte|prikazi|pogledaj|pogledajte|vidi) sve|view all|see all")
 _ZARA_Q = {"in_stock": 2, "low_on_stock": 1, "out_of_stock": 0, "coming_soon": 0, "back_soon": 0}
 
@@ -52,8 +53,11 @@ def zara(f: Fetcher, stats: RunStats, sizes_for: Callable[[Item], bool]) -> Iter
         g = {"ŽENE": "w", "MUŠKARCI": "m"}.get((top.get("name") or "").upper())
         if g:
             leaves += [(cid, p, g) for cid, p in _zara_leaves(top.get("subcategories") or [], top["name"])]
+    is_hit = lambda path: bool(_HIT.search(fold(path)))  # noqa: E731
+    leaves.sort(key=lambda x: 0 if is_hit(x[1]) else 1)  # bestsellers first: their items get the Hit label
     seen: set[str] = set()
     for cid, path, gender in leaves:
+        hit = is_hit(path)
         data = f.json(f"{ZARA}/category/{cid}/products?ajax=true")
         stats.pages += 1
         if not data:
@@ -65,6 +69,7 @@ def zara(f: Fetcher, stats: RunStats, sizes_for: Callable[[Item], bool]) -> Iter
                     if not it or it.ext_id in seen:
                         continue
                     seen.add(it.ext_id)
+                    it.hit = hit
                     if sizes_for(it):
                         it.sizes = _zara_sizes(f, it)
                     yield it
@@ -132,8 +137,8 @@ LPP_ROOTS = {
     "zene": "w", "ona": "w", "muskarci": "m", "muskarac": "m", "on": "m",
 }
 _LPP_SKIP = re.compile(
-    r"novo|new|ideje|poklon|gift|uskoro|coming|product-care|trend|inspired|co-creation|najpopular|najcesce|"
-    r"bestsell|najprodav|campaign|kolekcij|collection|licenc|stationery|hobby|premium-quality|the-icon|"
+    r"novo|new|ideje|poklon|gift|uskoro|coming|product-care|trend|inspired|co-creation|"
+    r"campaign|kolekcij|collection|licenc|stationery|hobby|premium-quality|the-icon|"
     r"modern-classics|for-mom|prom|party|samo-onlajn|editorial|homewear|zimski-autfiti",
 )
 
@@ -160,7 +165,8 @@ def _lpp_categories(f: Fetcher, domain: str, women_only: bool) -> list[tuple[str
             continue
         paths.append((m.group(1), g))
     # sale sections first: they are what people come for
-    paths = sorted(set(paths), key=lambda x: (0 if re.match(r"(sale|posebna|price-drops)", x[0]) else 1, x[0]))
+    # bestsellers first (Hit label), then sale sections: they are what people come for
+    paths = sorted(set(paths), key=lambda x: (0 if _HIT.search(x[0]) else 1 if re.match(r"(sale|posebna|price-drops)", x[0]) else 2, x[0]))
     return paths
 
 
@@ -195,10 +201,12 @@ def lpp(f: Fetcher, stats: RunStats, domain: str, brand: str, women_only: bool =
             if more:
                 arr2, _ = _lpp_products(more)
                 arr = arr2 or arr
+        hit = bool(_HIT.search(path))
         for p in arr:
             it = _lpp_item(p, path, gender, brand)
             if it and it.ext_id not in seen:
                 seen.add(it.ext_id)
+                it.hit = hit
                 yield it
 
 
@@ -260,6 +268,18 @@ _ATTR = re.compile(r'data-([a-zA-Z-]+)="([^"]*)"')
 def nbshop(f: Fetcher, stats: RunStats, base: str, brand_name: str, sizes_for: Callable[[Item], bool],
            max_pages: int = 80) -> Iterator[Item]:
     f.delay = crawl_delay(f, base, 2.0)
+    hits: set[str] = set()
+    for page_no in range(1, 6):  # the shop's own "most popular" list
+        page = f.get(f"{base}/proizvodi/najpopularnije" + (f"/page-{page_no}" if page_no > 1 else ""))
+        stats.pages += 1
+        if not page:
+            break
+        ids = re.findall(r'data-productid="(\d+)"', page)
+        if not ids:
+            break
+        hits.update(ids)
+        if f'/page-{page_no + 1}"' not in page:
+            break
     seen: set[str] = set()
     for root, gender in (("za-zene", "w"), ("za-muskarce", "m")):
         for page_no in range(1, max_pages + 1):
@@ -277,6 +297,7 @@ def nbshop(f: Fetcher, stats: RunStats, base: str, brand_name: str, sizes_for: C
                 if not it or it.ext_id in seen:
                     continue
                 seen.add(it.ext_id)
+                it.hit = it.ext_id in hits
                 new += 1
                 if sizes_for(it):
                     it.sizes, imgs = _nb_page(f, it.url, base)

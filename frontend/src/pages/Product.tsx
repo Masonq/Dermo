@@ -2,6 +2,7 @@ import {
   IconAlertTriangle,
   IconArrowLeft,
   IconArrowUpRight,
+  IconBrandInstagram,
   IconHourglassLow,
   IconInfoCircle,
   IconRosetteDiscountCheckFilled,
@@ -13,6 +14,7 @@ import { api, rsd, rsdShort, type Item } from '../api'
 import Gallery from '../components/Gallery'
 import ProductCard, { FavButton, StoreTag } from '../components/ProductCard'
 import { sizeParams, useProfile } from '../state'
+import { ev, visitor } from '../track'
 
 export default function Product() {
   const { id } = useParams()
@@ -20,13 +22,17 @@ export default function Product() {
   const nav = useNavigate()
   const [it, setIt] = useState<Item | null>(null)
   const [err, setErr] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState('')
+  const [storyBusy, setStoryBusy] = useState(false)
 
   useEffect(() => {
     setIt(null)
     setErr(false)
     api.item(Number(id), sizeParams(profile)).then(setIt).catch(() => setErr(true))
   }, [id, profile])
+  useEffect(() => {
+    if (id) ev('view', Number(id))
+  }, [id])
 
   useEffect(() => {
     if (it) document.title = `${it.b} ${it.t} −${it.d}% — Ulov`
@@ -56,6 +62,30 @@ export default function Product() {
 
   const imgs = it.imgs?.length ? it.imgs : [it.i, it.i2].filter(Boolean)
   const save = it.o ? it.o - it.p : 0
+  const story = async () => {
+    setStoryBusy(true)
+    ev('share', it.id)
+    try {
+      const r = await fetch(`/api/share/${it.id}.png`)
+      const blob = await r.blob()
+      const file = new File([blob], `ulov-${it.id}.png`, { type: 'image/png' })
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: `${it.b} ${it.t}`, text: location.href })
+      } else {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(blob)
+        a.download = file.name
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+        setCopied('Slika je sačuvana — dodaj je u Stories')
+        setTimeout(() => setCopied(''), 2600)
+      }
+    } catch {
+      /* cancelled */
+    } finally {
+      setStoryBusy(false)
+    }
+  }
   const share = async () => {
     const url = location.href
     const text = `${it.b} ${it.t} — ${rsd(it.p)} (−${it.d}%)`
@@ -63,8 +93,8 @@ export default function Product() {
       if (navigator.share) await navigator.share({ title: text, url })
       else {
         await navigator.clipboard.writeText(url)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1800)
+        setCopied('Link je kopiran')
+        setTimeout(() => setCopied(''), 1800)
       }
     } catch {
       /* cancelled */
@@ -81,9 +111,9 @@ export default function Product() {
         <button className="ghost icon" onClick={share} aria-label="Podeli">
           <IconShare size={21} />
         </button>
-        <FavButton id={it.id} price={it.p} big />
+        <FavButton id={it.id} price={it.p} big card={it} />
       </div>
-      {copied && <div className="toast">Link je kopiran</div>}
+      {copied && <div className="toast">{copied}</div>}
       <div className="pdp-grid">
         <Gallery imgs={imgs} alt={`${it.b} ${it.t}`} badge={it.d > 0 && it.sale ? `−${it.d}%` : undefined} />
 
@@ -130,9 +160,12 @@ export default function Product() {
             </div>
           )}
 
-          <a className="primary big buy" href={`/go/${it.id}`} target="_blank" rel="noopener">
+          <a className="primary big buy" href={`/go/${it.id}?v=${visitor}`} target="_blank" rel="noopener">
             Kupi u {it.store.name} <IconArrowUpRight size={20} />
           </a>
+          <button className="ig-share" onClick={story} disabled={storyBusy}>
+            <IconBrandInstagram size={20} /> {storyBusy ? 'Pravimo sliku…' : 'Podeli u Stories'}
+          </button>
           <p className="fine">Kupovina, dostava i povrat — na sajtu prodavnice. Ulov ne naplaćuje ništa.</p>
 
           {it.hist.length > 1 && <History it={it} />}

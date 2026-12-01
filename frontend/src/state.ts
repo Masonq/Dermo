@@ -38,10 +38,13 @@ export function setProfile(p: Profile) {
 }
 export const useProfile = () => useSyncExternalStore(subscribe, () => profile)
 
-export function toggleFav(id: number, price: number) {
-  favs = favs.some((f) => f.id === id) ? favs.filter((f) => f.id !== id) : [{ id, p: price, at: Date.now() }, ...favs]
+export function toggleFav(id: number, price: number, force?: boolean) {
+  const on = favs.some((f) => f.id === id)
+  if (force === on) return on
+  favs = on ? favs.filter((f) => f.id !== id) : [{ id, p: price, at: Date.now() }, ...favs]
   write(KEY_F, favs)
   emit()
+  return !on
 }
 export const useFavs = () => useSyncExternalStore(subscribe, () => favs)
 

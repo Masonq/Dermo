@@ -30,10 +30,21 @@ def session():
 
 
 def init_db():
+    import time
+
+    from sqlalchemy.exc import OperationalError
+
     from . import models  # noqa: F401
 
     Base.metadata.create_all(engine)
-    _add_missing_columns()
+    for attempt in range(60):  # a price collection may hold the table for a moment: retry, never block the site long
+        try:
+            _add_missing_columns()
+            return
+        except OperationalError:
+            if attempt == 59:
+                raise
+            time.sleep(5)
 
 
 def _add_missing_columns():

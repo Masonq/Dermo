@@ -7,15 +7,17 @@ import json
 import sys
 import time
 import traceback
+from itertools import islice
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 
 from .config import REPORTS
 from .db import init_db, session
-from .models import PricePoint, Product, Store
-from .normalize import category_of, color_of, size_kind, size_tokens
+from .models import PricePoint, Product, Rule, Store
+from .normalize import category_of, color_of, fold, size_kind, size_tokens
+from .trends import trends_of
 from .scrapers import shops
 from .scrapers.base import Fetcher, Item, RunStats
 
@@ -104,78 +106,105 @@ def _sizes(it: Item, category: str, gender: str):
 
 
 def save(store: Store, items, stats: RunStats) -> int:
+    """Network and database never overlap: items are fetched in small batches outside any
+    transaction, then each batch is written in one short transaction (deploys can alter tables)."""
     today = date.today()
     now = datetime.utcnow()
     n = 0
     with session() as s:
-        existing = {p.ext_id: p for p in s.scalars(select(Product).where(Product.store_id == store.id))}
-        batch = 0
-        for it in items:
-            stats.items += 1
-            if not it.title or not it.price or it.price < 50:
-                continue
-            cat = category_of(it.title, it.path)
-            p = existing.get(it.ext_id)
-            if not p:
-                p = Product(store_id=store.id, ext_id=it.ext_id, url=it.url, title=it.title, price=it.price, first_seen=now)
-                s.add(p)
-                s.flush()
-                existing[it.ext_id] = p
-            p.url, p.title, p.brand = it.url[:500], it.title[:300], it.brand[:80]
-            p.gender, p.category, p.color = it.gender or p.gender, cat, color_of(it.color, it.title)
-            p.image, p.image2 = (it.image or p.image)[:500], (it.image2 or "")[:500]
-            if it.images:
-                p.images = it.images[:12]
-            p.shop_low_30 = it.shop_low_30
-            p.last_seen, p.active = now, True
-            sizes = _sizes(it, cat, p.gender)
-            if sizes is not None:
-                p.sizes = sizes
-                p.sizes_known = bool(sizes)
-            elif size_kind(cat) == "none":
-                p.sizes, p.sizes_known = [{"l": "", "t": ["ONE"], "q": 2}], True
-            avail = [t for x in (p.sizes or []) if x["q"] > 0 for t in x["t"]]
-            low = [t for x in (p.sizes or []) if x["q"] == 1 for t in x["t"]]
-            p.size_tokens = (" " + " ".join(sorted(set(avail))) + " ") if avail else ""
-            p.low_tokens = (" " + " ".join(sorted(set(low))) + " ") if low else ""
-            p.low_stock = bool(low)
-
-            hist = [(pp.day, pp.price) for pp in s.scalars(
-                select(PricePoint).where(PricePoint.product_id == p.id, PricePoint.day < today,
-                                         PricePoint.day >= today - timedelta(days=75)).order_by(PricePoint.day))]
-            was_on_sale = p.on_sale
-            ref, honest, low_30 = judge(it.price, it.old_price, hist, today, it.shop_low_30,
-                                        p.sale_since.date() if p.sale_since else None)
-            p.price = it.price
-            p.old_price = ref
-            p.discount = int(round((ref - it.price) / ref * 100)) if ref else 0
-            p.on_sale = p.discount >= 5
-            if p.on_sale and not was_on_sale:
-                p.sale_since = now
-                if honest != "new" and not hist:
-                    honest = "new"
-            if not p.on_sale:
-                p.sale_since = None
-            p.honest = honest if p.on_sale else "new"
-            p.low_30 = low_30
-            pp = s.scalar(select(PricePoint).where(PricePoint.product_id == p.id, PricePoint.day == today))
-            if pp:
-                pp.price, pp.old_price = it.price, it.old_price
-            else:
-                s.add(PricePoint(product_id=p.id, day=today, price=it.price, old_price=it.old_price))
-            n += 1
-            batch += 1
-            if batch >= 200:
-                s.commit()
-                batch = 0
-        s.commit()
+        rules = [(fold(r.pattern), r.category, r.gender) for r in s.scalars(select(Rule))]
+        before = s.scalar(select(func.count()).select_from(Product).where(Product.store_id == store.id, Product.active)) or 0
+    src = iter(items)
+    while True:
+        chunk = list(islice(src, 60))  # fetching happens here, no transaction is open
+        if not chunk:
+            break
+        with session() as s:
+            ids = [it.ext_id for it in chunk]
+            existing = {p.ext_id: p for p in s.scalars(select(Product).where(Product.store_id == store.id, Product.ext_id.in_(ids)))}
+            for it in chunk:
+                stats.items += 1
+                if not it.title or not it.price or it.price < 50:
+                    continue
+                n += _save_one(s, store, it, existing, rules, today, now)
+    with session() as s:
         # whatever we did not see in a complete run is gone from the shop
-        before = sum(1 for p in existing.values() if p.active)
         if n >= max(20, 0.5 * before):
             s.execute(update(Product).where(Product.store_id == store.id, Product.last_seen < now - timedelta(minutes=1))
                       .values(active=False))
+        s.commit()
         mark_duplicates(s, store.id)
     return n
+
+
+def _save_one(s, store, it: Item, existing: dict, rules, today, now) -> int:
+    cat = category_of(it.title, it.path)
+    hide_rule = False
+    folded = fold(it.title)
+    for pat, rcat, rg in rules:
+        if pat and pat in folded:
+            if rcat == "hide":
+                hide_rule = True
+            else:
+                cat = rcat
+                if rg:
+                    it.gender = rg
+            break
+    p = existing.get(it.ext_id)
+    if not p:
+        p = Product(store_id=store.id, ext_id=it.ext_id, url=it.url, title=it.title, price=it.price, first_seen=now)
+        s.add(p)
+        s.flush()
+        existing[it.ext_id] = p
+    p.url, p.title, p.brand = it.url[:500], it.title[:300], it.brand[:80]
+    if not p.cat_lock:
+        p.gender, p.category = it.gender or p.gender, cat
+    if hide_rule:
+        p.hidden = True
+    p.color = color_of(it.color, it.title)
+    p.hit = it.hit
+    tr = trends_of(it.title, p.category, p.gender)
+    p.trends = (" " + " ".join(tr) + " ") if tr else ""
+    p.image, p.image2 = (it.image or p.image)[:500], (it.image2 or "")[:500]
+    if it.images:
+        p.images = it.images[:12]
+    p.shop_low_30 = it.shop_low_30
+    p.last_seen, p.active = now, True
+    sizes = _sizes(it, p.category, p.gender)
+    if sizes is not None:
+        p.sizes = sizes
+        p.sizes_known = bool(sizes)
+    elif size_kind(p.category) == "none":
+        p.sizes, p.sizes_known = [{"l": "", "t": ["ONE"], "q": 2}], True
+    avail = [t for x in (p.sizes or []) if x["q"] > 0 for t in x["t"]]
+    low = [t for x in (p.sizes or []) if x["q"] == 1 for t in x["t"]]
+    p.size_tokens = (" " + " ".join(sorted(set(avail))) + " ") if avail else ""
+    p.low_tokens = (" " + " ".join(sorted(set(low))) + " ") if low else ""
+    p.low_stock = bool(low)
+
+    hist = [(pp.day, pp.price) for pp in s.scalars(
+        select(PricePoint).where(PricePoint.product_id == p.id, PricePoint.day < today,
+                                 PricePoint.day >= today - timedelta(days=75)).order_by(PricePoint.day))]
+    was_on_sale = p.on_sale
+    ref, honest, low_30 = judge(it.price, it.old_price, hist, today, it.shop_low_30,
+                                p.sale_since.date() if p.sale_since else None)
+    p.price = it.price
+    p.old_price = ref
+    p.discount = int(round((ref - it.price) / ref * 100)) if ref else 0
+    p.on_sale = p.discount >= 5
+    if p.on_sale and not was_on_sale:
+        p.sale_since = now
+    if not p.on_sale:
+        p.sale_since = None
+    if not p.honest_lock:
+        p.honest = honest if p.on_sale else "new"
+    p.low_30 = low_30
+    pp = s.scalar(select(PricePoint).where(PricePoint.product_id == p.id, PricePoint.day == today))
+    if pp:
+        pp.price, pp.old_price = it.price, it.old_price
+    else:
+        s.add(PricePoint(product_id=p.id, day=today, price=it.price, old_price=it.old_price))
+    return 1
 
 
 def mark_duplicates(s, store_id: int):
@@ -237,7 +266,12 @@ def main():
     ensure_stores()
     REPORTS.mkdir(exist_ok=True)
     mode = sys.argv[1] if len(sys.argv) > 1 else "full"
-    slugs = [x[0] for x in STORES] if mode == "full" else sys.argv[2:]
+    if mode == "full":
+        with session() as s:
+            off = {x.slug for x in s.scalars(select(Store).where(Store.enabled.is_(False)))}
+        slugs = [x[0] for x in STORES if x[0] not in off]
+    else:
+        slugs = sys.argv[2:]
     # different shops are different servers: collect them side by side
     with ThreadPoolExecutor(max_workers=4 if len(slugs) > 1 else 1) as ex:
         reps = list(ex.map(run_store, slugs))

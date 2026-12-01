@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import PlainTextResponse, RedirectResponse
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, or_, select, update
 
 from .config import ADMIN_TOKEN, SITE_URL
 from .db import session
@@ -83,6 +83,8 @@ def _card(p: Product, st: Store, mine: list[str]) -> dict:
         "g": p.gender,
         "low": low_mine,
         "fresh": bool(p.sale_since and p.sale_since > now - timedelta(hours=48)),
+        "hit": bool(p.hit),
+        "col": p.color,
         "sz": [[x["l"], x["q"]] for x in (p.sizes or []) if x.get("l")][:14],
     }
 
@@ -112,10 +114,14 @@ def meta():
 
 
 def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0, honest=0, q="",
-           letter="", shoe="", waist="", shelf=""):
+           letter="", shoe="", waist="", shelf="", trend="", hit=0):
     stores = _stores(s)
     by_slug = {x.slug: x.id for x in stores.values()}
-    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.category != ""]
+    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.hidden.is_not(True), Product.category != ""]
+    if trend:
+        w.append(Product.trends.like(f"% {trend} %"))
+    if hit:
+        w.append(Product.hit.is_(True))
     if g in ("w", "m"):
         w.append(Product.gender.in_([g, "u", ""]))
     if cat:
@@ -167,11 +173,14 @@ def feed(
     shelf: str = "",
     honest: int = 0,
     q: str = "",
+    trend: str = "",
+    hit: int = 0,
     page: int = Query(1, ge=1, le=200),
     per: int = Query(24, ge=6, le=60),
 ):
     with session() as s:
-        w, mine, stores = _where(s, g, cat, store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf)
+        w, mine, stores = _where(s, g, cat, store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf,
+                                 trend, hit)
         order = {
             "top": [Product.discount.desc(), Product.id.desc()],
             "cheap": [Product.price.asc()],
@@ -185,10 +194,11 @@ def feed(
 
 @app.get("/api/cats")
 def cats(g: str = "", store: str = "", brand: str = "", color: str = "", pmin: int = 0, pmax: int = 0,
-         disc: int = 0, honest: int = 0, q: str = "", letter: str = "", shoe: str = "", waist: str = "", shelf: str = ""):
+         disc: int = 0, honest: int = 0, q: str = "", letter: str = "", shoe: str = "", waist: str = "", shelf: str = "",
+         trend: str = "", hit: int = 0):
     """Category tiles: how many items each category has for this visitor and a cover photo (its best deal)."""
     with session() as s:
-        w, _, _ = _where(s, g, "", store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf)
+        w, _, _ = _where(s, g, "", store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf, trend, hit)
         counts = dict(s.execute(select(Product.category, func.count()).where(*w).group_by(Product.category)).all())
         covers: dict[str, str] = {}
         if engine_is_pg():
@@ -287,31 +297,15 @@ def _photos(p: Product) -> list[str]:
 
 
 @app.get("/go/{pid}")
-def go(pid: int):
+def go(pid: int, v: str = ""):
     with session() as s:
         p = s.get(Product, pid)
         if not p:
             raise HTTPException(404)
         s.add(Click(product_id=pid))
+        s.add(Event(kind="click", product_id=pid, visitor=v[:24]))
         url = p.url
     return RedirectResponse(url, status_code=302)
-
-
-@app.get("/api/admin")
-def admin(x_admin: str = Header("")):
-    if not ADMIN_TOKEN or x_admin != ADMIN_TOKEN:
-        raise HTTPException(403)
-    with session() as s:
-        out = []
-        for st in s.scalars(select(Store)):
-            act = s.scalar(select(func.count()).select_from(Product).where(Product.store_id == st.id, Product.active))
-            sale = s.scalar(select(func.count()).select_from(Product).where(Product.store_id == st.id, Product.active, Product.on_sale))
-            out.append({"slug": st.slug, "name": st.name, "active": act, "sale": sale,
-                        "last_run": st.last_run.isoformat() if st.last_run else None, "ok": st.last_ok,
-                        "count": st.last_count, "error": st.last_error})
-        day = datetime.utcnow() - timedelta(days=1)
-        clicks = s.scalar(select(func.count()).select_from(Click).where(Click.at > day))
-        return {"stores": out, "clicks_24h": clicks}
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
@@ -330,3 +324,417 @@ def sitemap():
     body = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + "".join(
         f"<url><loc>{u}</loc><lastmod>{date.today().isoformat()}</lastmod></url>" for u in urls) + "</urlset>"
     return Response(body, media_type="application/xml")
+
+
+# ====================================================================== youth feed
+
+from fastapi import Body  # noqa: E402
+from fastapi.responses import FileResponse  # noqa: E402
+
+from .models import Event, Rule  # noqa: E402
+from .trends import TRENDS  # noqa: E402
+
+
+@app.get("/api/trends")
+def trends(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
+    """Story circles: every trend with how many sale items it has in your size and a few photos."""
+    out = []
+    with session() as s:
+        for t in TRENDS:
+            if t["g"] and g and t["g"] != g:
+                continue
+            w, _, _ = _where(s, g, letter=letter, shoe=shoe, waist=waist, trend=t["k"])
+            n = s.scalar(select(func.count()).select_from(Product).where(*w)) or 0
+            if n < 3:
+                continue
+            imgs = s.scalars(select(Product.image).where(*w, Product.image != "")
+                             .order_by(Product.hit.desc(), Product.discount.desc()).limit(4)).all()
+            out.append({"k": t["k"], "n": t["n"], "d": t["d"], "c": n, "i": list(imgs)})
+    return out
+
+
+@app.get("/api/pulse")
+def pulse(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
+    """Live numbers and the drop of the day for the feed header."""
+    now = datetime.utcnow()
+    with session() as s:
+        w, mine, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
+        # new today = was in the shop at full price before and went on sale in the last 24 h
+        new = s.scalar(select(func.count()).select_from(Product).where(
+            *w, Product.sale_since > now - timedelta(hours=24), Product.first_seen < Product.sale_since - timedelta(hours=2))) or 0
+        hits = s.scalar(select(func.count()).select_from(Product).where(*w, Product.hit.is_(True))) or 0
+        drop = s.scalar(select(Product).where(*w, Product.sale_since > now - timedelta(hours=48), Product.image != "")
+                        .order_by((Product.old_price - Product.price).desc()).limit(1))
+        if not drop:
+            drop = s.scalar(select(Product).where(*w, Product.image != "").order_by(Product.discount.desc(), Product.id).limit(1))
+        return {"new": new, "hits": hits, "drop": _card(drop, stores[drop.store_id], mine) if drop else None}
+
+
+@app.post("/api/ev")
+def event(body: dict = Body(...)):
+    kind = str(body.get("k", ""))[:10]
+    if kind not in ("visit", "view", "fav", "click", "like", "skip", "share"):
+        return {"ok": False}
+    pid = body.get("id")
+    with session() as s:
+        s.add(Event(kind=kind, product_id=int(pid) if isinstance(pid, int) else None, visitor=str(body.get("v", ""))[:24]))
+    return {"ok": True}
+
+
+@app.get("/api/trending")
+def trending(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
+    """What people save and open on Ulov this week (empty until there is enough traffic)."""
+    since = datetime.utcnow() - timedelta(days=7)
+    with session() as s:
+        rows = s.execute(select(Event.product_id, Event.kind, func.count(func.distinct(Event.visitor)))
+                         .where(Event.at > since, Event.product_id.is_not(None), Event.kind.in_(["view", "fav", "click", "like"]))
+                         .group_by(Event.product_id, Event.kind)).all()
+        pts: dict[int, float] = {}
+        weight = {"view": 1, "click": 2, "fav": 3, "like": 2}
+        for pid, kind, n in rows:
+            pts[pid] = pts.get(pid, 0) + weight[kind] * n
+        top = [pid for pid, v in sorted(pts.items(), key=lambda x: -x[1]) if v >= 3][:200]
+        if len(top) < 6:
+            return []
+        w, mine, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
+        prods = {p.id: p for p in s.scalars(select(Product).where(*w, Product.id.in_(top)))}
+        cards = [_card(prods[i], stores[prods[i].store_id], mine) for i in top if i in prods][:20]
+        return cards if len(cards) >= 6 else []
+
+
+@app.post("/api/foryou")
+def foryou(body: dict = Body(...)):
+    """'Za tebe': items ranked by the visitor's taste (built in the browser from likes and skips)."""
+    from sqlalchemy import case, literal
+
+    g = str(body.get("g", ""))
+    per = max(6, min(40, int(body.get("per", 24))))
+    ex = [int(x) for x in (body.get("ex") or [])[:400] if isinstance(x, int)]
+    with session() as s:
+        w, mine, stores = _where(s, g, letter=str(body.get("letter", "")), shoe=str(body.get("shoe", "")),
+                                 waist=str(body.get("waist", "")))
+        if ex:
+            w.append(Product.id.not_in(ex))
+        sc = Product.discount / 100.0 * 0.8 + case((Product.hit.is_(True), 0.35), else_=0.0)
+        for field, key in ((func.lower(Product.brand), "b"), (Product.category, "c"), (Product.color, "col")):
+            weights = body.get(key) or {}
+            for k, v in list(weights.items())[:30]:
+                try:
+                    v = max(-1.5, min(1.5, float(v)))
+                except (TypeError, ValueError):
+                    continue
+                sc = sc + case((field == (k.lower() if key == "b" else k), literal(v)), else_=0.0)
+        if s.bind.dialect.name == "postgresql":
+            sc = sc + func.random() * 0.35
+        rows = s.scalars(select(Product).where(*w).order_by(sc.desc()).limit(per * 3)).all()
+        # keep it varied: the same brand + category at most twice per page
+        out, seen = [], {}
+        for p in rows:
+            k = (p.brand.lower(), p.category)
+            if seen.get(k, 0) >= 2:
+                continue
+            seen[k] = seen.get(k, 0) + 1
+            out.append(p)
+            if len(out) >= per:
+                break
+        for p in rows:
+            if len(out) >= per:
+                break
+            if p not in out:
+                out.append(p)
+        return {"items": [_card(p, stores[p.store_id], mine) for p in out]}
+
+
+TOPS = ["majice", "kosulje", "dzemperi", "duksevi"]
+BOTTOMS = ["farmerke", "pantalone", "suknje", "sortsevi"]
+SHOES = ["patike", "cipele", "cizme", "sandale"]
+
+
+@app.get("/api/outfit")
+def outfit(g: str = "w", letter: str = "", shoe: str = "", waist: str = "", budget: int = 8000, seed: int = 0):
+    """A full look (top + bottom + shoes, a jacket if it fits) from sale items in your size, within budget."""
+    import random
+
+    rnd = random.Random(seed)
+    month = datetime.utcnow().month
+    winter = month in (11, 12, 1, 2, 3)
+    skip = {"sortsevi", "sandale"} if winter else {"cizme"}
+    with session() as s:
+        w, mine, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
+
+        def pool(cats):
+            cats = [c for c in cats if c not in skip]
+            return s.scalars(select(Product).where(*w, Product.category.in_(cats), Product.image != "",
+                                                   Product.price <= budget).order_by(Product.discount.desc()).limit(80)).all()
+
+        tops, bottoms, shoes_, outers = pool(TOPS), pool(BOTTOMS), pool(SHOES), pool(["jakne"])
+        dresses = pool(["haljine"]) if g == "w" else []
+        best, best_score = None, -1.0
+        for _ in range(400):
+            look = []
+            if dresses and rnd.random() < 0.3:
+                look.append(rnd.choice(dresses))
+            else:
+                if not tops or not bottoms:
+                    continue
+                look += [rnd.choice(tops), rnd.choice(bottoms)]
+            if shoes_:
+                look.append(rnd.choice(shoes_))
+            if outers and (winter or rnd.random() < 0.4):
+                look.append(rnd.choice(outers))
+            total = sum(p.price for p in look)
+            if total > budget:
+                # drop the jacket before giving up on this look
+                if len(look) == 4 and total - look[-1].price <= budget:
+                    look = look[:-1]
+                    total = sum(p.price for p in look)
+                else:
+                    continue
+            saved = sum((p.old_price or p.price) - p.price for p in look)
+            score = saved + len(look) * 1500 + rnd.random() * 500 + (total / budget) * 800
+            if score > best_score:
+                best, best_score = look, score
+        if not best:
+            return {"items": [], "total": 0, "saved": 0}
+        order = {c: i for i, c in enumerate(["jakne"] + TOPS + ["haljine"] + BOTTOMS + SHOES)}
+        best.sort(key=lambda p: order.get(p.category, 50))
+        return {
+            "items": [_card(p, stores[p.store_id], mine) for p in best],
+            "total": round(sum(p.price for p in best)),
+            "saved": round(sum((p.old_price or p.price) - p.price for p in best)),
+        }
+
+
+@app.get("/api/share/{pid}.png")
+def share_image(pid: int):
+    """Instagram story card (1080x1920) for an item."""
+    from .share import story_png
+
+    with session() as s:
+        p = s.get(Product, pid)
+        if not p:
+            raise HTTPException(404)
+        st = s.get(Store, p.store_id)
+        path = story_png(p, st, SITE_URL)
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+
+# ====================================================================== admin
+
+import shutil  # noqa: E402
+import subprocess  # noqa: E402
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+
+def _admin(tok: str):
+    if not ADMIN_TOKEN or tok != ADMIN_TOKEN:
+        raise HTTPException(403, "Pogrešna lozinka")
+
+
+def _systemctl(*args) -> str:
+    try:
+        return subprocess.run(["systemctl", *args], capture_output=True, text=True, timeout=5).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+@app.get("/api/admin/overview")
+def admin_overview(x_admin: str = Header("")):
+    _admin(x_admin)
+    now = datetime.utcnow()
+    from .config import REPORTS
+
+    with session() as s:
+        stores = []
+        last_rep = {}
+        try:
+            import json as _j
+
+            for r in _j.loads((REPORTS / "scrape-full.json").read_text()).get("stores", []):
+                last_rep[r["store"]] = r
+        except Exception:  # noqa: BLE001
+            pass
+        for st in s.scalars(select(Store).order_by(Store.id)):
+            act = s.scalar(select(func.count()).select_from(Product).where(Product.store_id == st.id, Product.active)) or 0
+            sale = s.scalar(select(func.count()).select_from(Product).where(Product.store_id == st.id, Product.active,
+                                                                             Product.on_sale, Product.dup.is_not(True))) or 0
+            nocat = s.scalar(select(func.count()).select_from(Product).where(Product.store_id == st.id, Product.active,
+                                                                              Product.category == "")) or 0
+            stores.append({"slug": st.slug, "name": st.name, "color": st.color, "enabled": st.enabled, "active": act,
+                           "sale": sale, "nocat": nocat, "last_run": st.last_run.isoformat() + "Z" if st.last_run else None,
+                           "ok": st.last_ok, "error": st.last_error, "minutes": (last_rep.get(st.slug) or {}).get("minutes")})
+
+        def ev(kind, days):
+            q = select(func.count(func.distinct(Event.visitor)) if kind == "visitors" else func.count()).select_from(Event)
+            q = q.where(Event.at > now - timedelta(days=days))
+            if kind != "visitors":
+                q = q.where(Event.kind == kind)
+            return s.scalar(q) or 0
+
+        stats = {k: {d: ev(k, d) for d in (1, 7, 30)} for k in ("visitors", "view", "click", "fav", "share")}
+        wk = now - timedelta(days=7)
+        top_stores = s.execute(select(Store.name, func.count()).select_from(Event).join(Product, Product.id == Event.product_id)
+                               .join(Store, Store.id == Product.store_id).where(Event.kind == "click", Event.at > wk)
+                               .group_by(Store.name).order_by(func.count().desc())).all()
+        top_items = s.execute(select(Product.id, Product.title, Product.brand, Product.image, func.count()).select_from(Event)
+                              .join(Product, Product.id == Event.product_id).where(Event.kind.in_(["click", "view", "fav"]), Event.at > wk)
+                              .group_by(Product.id, Product.title, Product.brand, Product.image)
+                              .order_by(func.count().desc()).limit(10)).all()
+        days = []
+        for d in range(13, -1, -1):
+            a = (now - timedelta(days=d)).replace(hour=0, minute=0, second=0, microsecond=0)
+            b = a + timedelta(days=1)
+            days.append({"d": a.date().isoformat(),
+                         "v": s.scalar(select(func.count(func.distinct(Event.visitor))).where(Event.at >= a, Event.at < b)) or 0,
+                         "c": s.scalar(select(func.count()).select_from(Event).where(Event.kind == "click", Event.at >= a, Event.at < b)) or 0})
+    du = shutil.disk_usage("/")
+    nxt = _systemctl("show", "ulov-scrape.timer", "-p", "NextElapseUSecRealtime", "--value")
+    running = _systemctl("is-active", "ulov-scrape.service") in ("active", "activating")
+    err_lines = []
+    try:
+        log = subprocess.run(["journalctl", "-u", "ulov-api", "-u", "ulov-scrape", "-p", "err", "-n", "15", "--no-pager", "-o", "short-iso"],
+                             capture_output=True, text=True, timeout=5).stdout
+        err_lines = [x for x in log.splitlines() if x.strip() and not x.startswith("--")][-15:]
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        "stores": stores,
+        "stats": stats,
+        "days": days,
+        "top_stores": [{"n": n, "c": c} for n, c in top_stores],
+        "top_items": [{"id": i, "t": t, "b": b, "i": im, "c": c} for i, t, b, im, c in top_items],
+        "health": {"disk_free_gb": round(du.free / 1e9, 1), "disk_total_gb": round(du.total / 1e9, 1), "next_run": nxt,
+                   "running": running, "errors": err_lines},
+    }
+
+
+@app.post("/api/admin/store/{slug}")
+def admin_store(slug: str, body: dict = Body(...), x_admin: str = Header("")):
+    _admin(x_admin)
+    with session() as s:
+        st = s.scalar(select(Store).where(Store.slug == slug))
+        if not st:
+            raise HTTPException(404)
+        if "enabled" in body:
+            st.enabled = bool(body["enabled"])
+            if not st.enabled:  # hide its items right away
+                s.execute(update(Product).where(Product.store_id == st.id).values(active=False))
+    return {"ok": True}
+
+
+@app.post("/api/admin/run")
+def admin_run(body: dict = Body(...), x_admin: str = Header("")):
+    _admin(x_admin)
+    slug = body.get("store")
+    backend = Path(__file__).resolve().parents[1]
+    if slug:
+        subprocess.Popen([sys.executable, "-m", "app.scrape", "shop", str(slug)], cwd=backend, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        if _systemctl("is-active", "ulov-scrape.service") in ("active", "activating"):
+            return {"ok": False, "msg": "Sakupljanje već radi"}
+        subprocess.Popen(["systemctl", "start", "--no-block", "ulov-scrape.service"], start_new_session=True)
+    return {"ok": True}
+
+
+def _admin_row(p: Product, st: Store) -> dict:
+    return {"id": p.id, "t": p.title, "b": p.brand, "s": st.slug, "sn": st.name, "i": p.image, "p": round(p.price),
+            "o": round(p.old_price) if p.old_price else None, "d": p.discount, "c": p.category, "g": p.gender,
+            "h": p.honest, "hl": p.honest_lock, "hid": p.hidden, "lock": p.cat_lock, "sale": p.on_sale, "hit": p.hit,
+            "url": p.url}
+
+
+@app.get("/api/admin/products")
+def admin_products(q: str = "", cat: str = "", store: str = "", hidden: int = 0, page: int = 1, x_admin: str = Header("")):
+    _admin(x_admin)
+    with session() as s:
+        stores = _stores(s)
+        by_slug = {x.slug: x.id for x in stores.values()}
+        w = [Product.active]
+        if cat == "__none":
+            w.append(Product.category == "")
+        elif cat:
+            w.append(Product.category == cat)
+        if store in by_slug:
+            w.append(Product.store_id == by_slug[store])
+        if hidden:
+            w.append(Product.hidden.is_(True))
+        for word in q.strip().split()[:5]:
+            w.append(or_(Product.title.ilike(f"%{word}%"), Product.brand.ilike(f"%{word}%"), Product.ext_id == word))
+        total = s.scalar(select(func.count()).select_from(Product).where(*w)) or 0
+        rows = s.scalars(select(Product).where(*w).order_by(Product.on_sale.desc(), Product.discount.desc(), Product.id)
+                         .offset((max(1, page) - 1) * 40).limit(40)).all()
+        return {"total": total, "items": [_admin_row(p, stores[p.store_id]) for p in rows],
+                "cats": [{"k": k, "l": v} for k, v in CATEGORY_LABELS.items()]}
+
+
+@app.post("/api/admin/product/{pid}")
+def admin_product(pid: int, body: dict = Body(...), x_admin: str = Header("")):
+    _admin(x_admin)
+    from .trends import trends_of
+
+    with session() as s:
+        p = s.get(Product, pid)
+        if not p:
+            raise HTTPException(404)
+        if "hidden" in body:
+            p.hidden = bool(body["hidden"])
+        if body.get("category") in CATEGORY_LABELS:
+            p.category, p.cat_lock = body["category"], True
+        if body.get("gender") in ("w", "m", "u"):
+            p.gender, p.cat_lock = body["gender"], True
+        if body.get("honest") in ("real", "fake", "new"):
+            p.honest, p.honest_lock = body["honest"], True
+        elif body.get("honest") == "auto":
+            p.honest_lock = False
+        tr = trends_of(p.title, p.category, p.gender)
+        p.trends = (" " + " ".join(tr) + " ") if tr else ""
+        st = s.get(Store, p.store_id)
+        return _admin_row(p, st)
+
+
+@app.get("/api/admin/rules")
+def admin_rules(x_admin: str = Header("")):
+    _admin(x_admin)
+    with session() as s:
+        return [{"id": r.id, "p": r.pattern, "c": r.category, "g": r.gender} for r in s.scalars(select(Rule).order_by(Rule.id.desc()))]
+
+
+@app.post("/api/admin/rule")
+def admin_rule(body: dict = Body(...), x_admin: str = Header("")):
+    """Remember: titles with this text -> category (or hide). Applies to existing items at once."""
+    _admin(x_admin)
+    from .normalize import fold
+    from .trends import trends_of
+
+    pat = fold(str(body.get("pattern", ""))).strip()
+    cat = str(body.get("category", ""))
+    g = str(body.get("gender", "")) if body.get("gender") in ("w", "m", "u") else ""
+    if len(pat) < 3 or (cat not in CATEGORY_LABELS and cat != "hide"):
+        raise HTTPException(400, "Unesi bar 3 slova i kategoriju")
+    n = 0
+    with session() as s:
+        s.add(Rule(pattern=pat, category=cat, gender=g))
+        for p in s.scalars(select(Product).where(Product.active, Product.cat_lock.is_not(True))):
+            if pat in fold(p.title):
+                if cat == "hide":
+                    p.hidden = True
+                else:
+                    p.category = cat
+                    if g:
+                        p.gender = g
+                    tr = trends_of(p.title, p.category, p.gender)
+                    p.trends = (" " + " ".join(tr) + " ") if tr else ""
+                n += 1
+    return {"ok": True, "applied": n}
+
+
+@app.delete("/api/admin/rule/{rid}")
+def admin_rule_delete(rid: int, x_admin: str = Header("")):
+    _admin(x_admin)
+    with session() as s:
+        r = s.get(Rule, rid)
+        if r:
+            s.delete(r)
+    return {"ok": True}

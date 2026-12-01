@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { rsdShort, type Card } from '../api'
 import { useMeta } from '../App'
 import { toggleFav, useFavs } from '../state'
+import { ev, learn } from '../track'
 
 export function StoreTag({ slug, brand = '' }: { slug: string; brand?: string }) {
   const meta = useMeta()
@@ -16,7 +17,7 @@ export function StoreTag({ slug, brand = '' }: { slug: string; brand?: string })
   )
 }
 
-export function FavButton({ id, price, big = false }: { id: number; price: number; big?: boolean }) {
+export function FavButton({ id, price, big = false, card }: { id: number; price: number; big?: boolean; card?: Card }) {
   const favs = useFavs()
   const on = favs.some((f) => f.id === id)
   const [pop, setPop] = useState(0)
@@ -28,7 +29,11 @@ export function FavButton({ id, price, big = false }: { id: number; price: numbe
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        toggleFav(id, price)
+        const added = toggleFav(id, price)
+        if (added) {
+          ev('fav', id)
+          if (card) learn(card, true)
+        }
         setPop((x) => x + 1)
       }}
     >
@@ -39,12 +44,18 @@ export function FavButton({ id, price, big = false }: { id: number; price: numbe
   )
 }
 
-function ProductCard({ c, i = 0, savedPrice }: { c: Card; i?: number; savedPrice?: number }) {
+const RATIOS = ['3 / 4', '3 / 4', '2 / 3', '4 / 5', '3 / 4', '2 / 3']
+
+function ProductCard({ c, i = 0, savedPrice, varied = false }: { c: Card; i?: number; savedPrice?: number; varied?: boolean }) {
   const [loaded, setLoaded] = useState(false)
   const gone = c.active === false || c.sale === false
   const cheaper = savedPrice && c.p < savedPrice
   return (
-    <Link to={`/p/${c.id}`} className={'card' + (gone ? ' gone' : '')} style={{ ['--i' as string]: Math.min(i, 12) }}>
+    <Link
+      to={`/p/${c.id}`}
+      className={'card' + (gone ? ' gone' : '')}
+      style={{ ['--i' as string]: Math.min(i, 12), ['--ar' as string]: varied ? RATIOS[c.id % RATIOS.length] : '3 / 4' }}
+    >
       <div className={'ph' + (loaded ? ' ok' : '')}>
         {c.i && <img src={c.i} alt={c.t} loading="lazy" decoding="async" onLoad={() => setLoaded(true)} />}
         {c.i2 && <img className="alt" src={c.i2} alt="" loading="lazy" decoding="async" />}
@@ -55,7 +66,8 @@ function ProductCard({ c, i = 0, savedPrice }: { c: Card; i?: number; savedPrice
           </span>
         )}
         {c.low && !gone && <span className="last">Poslednji komadi</span>}
-        <FavButton id={c.id} price={c.p} />
+        {c.hit && !gone && <span className="hitb">Hit</span>}
+        <FavButton id={c.id} price={c.p} card={c} />
       </div>
       <div className="meta">
         <div className="row1">

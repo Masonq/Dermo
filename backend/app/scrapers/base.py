@@ -29,6 +29,7 @@ class Item:
     sizes: list | None = None
     shop_low_30: float | None = None
     rank: float = 0
+    hit: bool = False  # listed in the shop's own bestsellers
 
 
 @dataclass

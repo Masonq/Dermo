@@ -13,10 +13,14 @@ export type Card = {
   g: string
   low: boolean
   fresh: boolean
+  hit?: boolean
+  col?: string
   sz: [string, number][]
   active?: boolean
   sale?: boolean
 }
+
+export type Trend = { k: string; n: string; d: string; c: number; i: string[] }
 
 export type StoreInfo = { slug: string; name: string; url: string; color: string; sale: number; ok: boolean | null }
 export type Meta = {
@@ -53,6 +57,15 @@ export const api = {
   meta: () => get<Meta>('/api/meta'),
   feed: (q: URLSearchParams) => get<{ total: number; page: number; items: Card[] }>('/api/feed?' + q.toString()),
   cats: (q: URLSearchParams) => get<{ total: number; cover: string; cats: { k: string; l: string; n: number; i: string }[] }>('/api/cats?' + q.toString()),
+  trends: (q: URLSearchParams) => get<Trend[]>('/api/trends?' + q.toString()),
+  pulse: (q: URLSearchParams) => get<{ new: number; hits: number; drop: Card | null }>('/api/pulse?' + q.toString()),
+  trending: (q: URLSearchParams) => get<Card[]>('/api/trending?' + q.toString()),
+  outfit: (q: URLSearchParams) => get<{ items: Card[]; total: number; saved: number }>('/api/outfit?' + q.toString()),
+  foryou: (body: object) =>
+    fetch('/api/foryou', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => {
+      if (!r.ok) throw new Error(String(r.status))
+      return r.json() as Promise<{ items: Card[] }>
+    }),
   brands: (g: string) => get<{ b: string; n: number }[]>('/api/brands?g=' + g),
   items: (ids: number[], size: URLSearchParams) => get<Card[]>(`/api/items?ids=${ids.join(',')}&${size}`),
   item: (id: number, size: URLSearchParams) => get<Item>(`/api/item/${id}?${size}`),

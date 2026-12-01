@@ -55,6 +55,11 @@ class Product(Base):
     first_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     last_seen: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    trends: Mapped[str] = mapped_column(Text, default="")  # " baggy leopard "
+    hit: Mapped[bool] = mapped_column(Boolean, default=False)  # in the shop's own bestsellers
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)  # hidden by the admin
+    cat_lock: Mapped[bool] = mapped_column(Boolean, default=False)  # category/gender set by the admin
+    honest_lock: Mapped[bool] = mapped_column(Boolean, default=False)  # honesty label set by the admin
     dup: Mapped[bool] = mapped_column(Boolean, default=False)  # same item in another colour, shown once
     rank: Mapped[float] = mapped_column(Float, default=0)  # feed order for "popular"
 
@@ -74,3 +79,23 @@ class Click(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     product_id: Mapped[int] = mapped_column(Integer, index=True)
     at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+
+class Event(Base):
+    """visit / view / fav / click / swipe — anonymous visitor id kept in the browser."""
+    __tablename__ = "events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10), index=True)
+    product_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    visitor: Mapped[str] = mapped_column(String(24), default="", index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+
+
+class Rule(Base):
+    """Admin rule: titles containing `pattern` get `category` (or 'hide')."""
+    __tablename__ = "rules"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    pattern: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(20))
+    gender: Mapped[str] = mapped_column(String(1), default="")
+    created: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -1,0 +1,79 @@
+/** Anonymous visitor id, light event tracking and the taste profile built from swipes and hearts. */
+import type { Card } from './api'
+
+function ls<T>(k: string, d: T): T {
+  try {
+    const v = localStorage.getItem(k)
+    return v ? (JSON.parse(v) as T) : d
+  } catch {
+    return d
+  }
+}
+function save(k: string, v: unknown) {
+  try {
+    localStorage.setItem(k, JSON.stringify(v))
+  } catch {
+    /* private mode */
+  }
+}
+
+export const visitor: string = (() => {
+  let v = ls<string>('ulov.v', '')
+  if (!v) {
+    v = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6)
+    save('ulov.v', v)
+  }
+  return v
+})()
+
+export function ev(k: 'visit' | 'view' | 'fav' | 'click' | 'like' | 'skip' | 'share', id?: number) {
+  try {
+    const body = JSON.stringify({ k, id, v: visitor })
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/ev', new Blob([body], { type: 'application/json' }))
+    else fetch('/api/ev', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true })
+  } catch {
+    /* never break the page for stats */
+  }
+}
+
+export function visitOncePerDay() {
+  const day = new Date().toISOString().slice(0, 10)
+  if (ls('ulov.visit', '') !== day) {
+    save('ulov.visit', day)
+    ev('visit')
+  }
+}
+
+// ---------- taste ----------
+export type Taste = { b: Record<string, number>; c: Record<string, number>; col: Record<string, number>; n: number }
+const KEY_T = 'ulov.taste'
+const KEY_S = 'ulov.swiped'
+let taste: Taste = ls<Taste>(KEY_T, { b: {}, c: {}, col: {}, n: 0 })
+let swiped: number[] = ls<number[]>(KEY_S, [])
+
+const bump = (m: Record<string, number>, k: string, d: number) => {
+  if (!k) return
+  m[k] = Math.max(-1.5, Math.min(1.5, (m[k] ?? 0) * 0.97 + d))
+}
+
+/** like = +1 (heart / swipe right), skip = -1 (swipe left) */
+export function learn(c: Card & { col?: string }, like: boolean) {
+  const d = like ? 0.35 : -0.12
+  bump(taste.b, c.b.toLowerCase(), d)
+  bump(taste.c, c.c, d * 0.9)
+  if (c.col) bump(taste.col, c.col, d * 0.6)
+  taste.n += 1
+  save(KEY_T, taste)
+}
+export const getTaste = () => taste
+export const hasTaste = () => taste.n >= 3
+
+export function markSwiped(id: number) {
+  swiped = [id, ...swiped.filter((x) => x !== id)].slice(0, 400)
+  save(KEY_S, swiped)
+}
+export const getSwiped = () => swiped
+export function undoSwiped(id: number) {
+  swiped = swiped.filter((x) => x !== id)
+  save(KEY_S, swiped)
+}

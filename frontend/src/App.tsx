@@ -1,13 +1,17 @@
-import { IconFlame, IconHeart, IconHourglassLow, IconUserCircle } from '@tabler/icons-react'
+import { IconCards, IconFlame, IconHanger, IconHeart, IconUserCircle } from '@tabler/icons-react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { api, type Meta } from './api'
 import Logo from './components/Logo'
+import Admin from './pages/Admin'
 import Favorites from './pages/Favorites'
 import Feed from './pages/Feed'
 import Onboarding from './pages/Onboarding'
+import Outfit from './pages/Outfit'
 import Product from './pages/Product'
+import Swipe from './pages/Swipe'
 import { profileLabel, useFavs, useProfile } from './state'
+import { visitOncePerDay } from './track'
 
 const MetaCtx = createContext<Meta | null>(null)
 export const useMeta = () => useContext(MetaCtx)
@@ -20,11 +24,13 @@ export default function App() {
 
   useEffect(() => {
     api.meta().then(setMeta).catch(() => {})
+    visitOncePerDay()
   }, [])
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [loc.pathname])
 
+  if (loc.pathname.startsWith('/admin')) return <Admin />
   if (!profile && !loc.pathname.startsWith('/p/')) return <MetaCtx.Provider value={meta}><Onboarding /></MetaCtx.Provider>
 
   return (
@@ -36,6 +42,8 @@ export default function App() {
           </Link>
           <nav className="top-nav">
             <NavLink to="/" end>Ponude</NavLink>
+            <NavLink to="/swipe">Swipe</NavLink>
+            <NavLink to="/autfit">Složi autfit</NavLink>
             <NavLink to="/poslednje">Poslednje veličine</NavLink>
             <NavLink to="/omiljeno">
               Omiljeno{favs.length > 0 && <span className="count">{favs.length}</span>}
@@ -56,6 +64,8 @@ export default function App() {
           <Route path="/muskarci" element={<Feed shelf="" />} />
           <Route path="/poslednje" element={<Feed shelf="last" />} />
           <Route path="/omiljeno" element={<Favorites />} />
+          <Route path="/swipe" element={<Swipe />} />
+          <Route path="/autfit" element={<Outfit />} />
           <Route path="/profil" element={<Onboarding edit />} />
           <Route path="/p/:id" element={<Product />} />
           <Route path="*" element={<Feed shelf="" />} />
@@ -74,9 +84,13 @@ export default function App() {
           <IconFlame size={23} stroke={1.8} />
           <span>Ponude</span>
         </NavLink>
-        <NavLink to="/poslednje">
-          <IconHourglassLow size={23} stroke={1.8} />
-          <span>Poslednje</span>
+        <NavLink to="/swipe">
+          <IconCards size={23} stroke={1.8} />
+          <span>Swipe</span>
+        </NavLink>
+        <NavLink to="/autfit">
+          <IconHanger size={23} stroke={1.8} />
+          <span>Autfit</span>
         </NavLink>
         <NavLink to="/omiljeno">
           <span className="tab-ic">
