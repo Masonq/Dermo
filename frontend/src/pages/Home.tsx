@@ -1,8 +1,9 @@
+import { IconSun, IconMoodSmile, IconDroplet, IconBath, IconSparkles, IconBabyCarriage, IconFlower, IconCategory } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IconArrowRight, IconBarcode, IconListDetails, IconShoppingCartCheck, IconBolt } from '@tabler/icons-react'
 import { get, type Card, type Meta } from '../api'
-import { num, rsd, useT, type Key } from '../i18n'
+import { num, useT, type Key } from '../i18n'
 import SearchBox from '../components/SearchBox'
 import { CardRow } from '../components/ProductCard'
 import Img from '../components/Img'
@@ -43,24 +44,9 @@ function Floaters({ items }: { items: Card[] }) {
   )
 }
 
-function LiveStrip({ items }: { items: Card[] }) {
-  const t = useT()
-  if (items.length < 4) return null
-  const loop = [...items, ...items]
-  return (
-    <div className="live">
-      <div className="live-head"><span className="live-dot" /> {t('liveTitle')}</div>
-      <div className="live-view"><div className="live-track" style={{ ['--n' as string]: items.length }}>
-        {loop.map((p, i) => (
-          <Link key={p.slug + i} to={`/p/${p.slug}`} className="live-item">
-            <span className="live-img"><Img src={p.image} alt="" /></span>
-            <span className="live-txt"><b>{p.brand}</b> {p.name}</span>
-            <span className="live-price">{rsd(p.min)}{p.discount >= 0.05 && <i>−{Math.round(p.discount * 100)}%</i>}</span>
-          </Link>
-        ))}
-      </div></div>
-    </div>
-  )
+const CAT_ICON: Record<string, [typeof IconSun, string]> = {
+  sunce: [IconSun, '#ff8a00'], lice: [IconMoodSmile, '#0c6cf2'], ciscenje: [IconDroplet, '#0fa3b1'], telo: [IconBath, '#8b5cf6'],
+  kosa: [IconSparkles, '#e2366b'], bebe: [IconBabyCarriage, '#12a150'], korea: [IconFlower, '#f43f5e'], ostalo: [IconCategory, '#64748b'],
 }
 
 export default function Home() {
@@ -81,13 +67,14 @@ export default function Home() {
         </div>
       </section>
 
-      {d && <LiveStrip items={d.deals.length >= 4 ? d.deals : d.popular} />}
 
       {meta && meta.categories.length > 0 && (
         <div className="cats">
           {meta.categories.map((c, i) => (
-            <Link key={c.slug} className="cat" to={`/s?cat=${c.slug}`} style={{ ['--i' as string]: i }}>
-              <span>{t(('cat_' + c.slug) as Key)}</span><small>{num(c.count)}</small>
+            <Link key={c.slug} className="cat" to={`/s?cat=${c.slug}`} style={{ ['--i' as string]: i, ['--c' as string]: (CAT_ICON[c.slug] || CAT_ICON.ostalo)[1] }}>
+              <span className="cat-ic">{(() => { const I = (CAT_ICON[c.slug] || CAT_ICON.ostalo)[0]; return <I size={24} stroke={1.8} /> })()}</span>
+              <span className="cat-name">{t(('cat_' + c.slug) as Key)}</span>
+              <small>{num(c.count)}</small>
             </Link>
           ))}
         </div>
