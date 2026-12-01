@@ -45,7 +45,7 @@ def init_db():
             # only a busy table is worth waiting for; any other database problem must be visible at once
             if "lock" not in str(e).lower() or attempt == 59:
                 raise
-            print("table is busy (price collection is writing), waiting 5 s…", flush=True)
+            print("table is busy, waiting 5 s… held by:", _blockers(), flush=True)
             time.sleep(5)
 
 
@@ -71,3 +71,16 @@ def _add_missing_columns():
                     default = " DEFAULT false"
                 ine = " IF NOT EXISTS" if pg else ""
                 c.execute(text(f"ALTER TABLE {table.name} ADD COLUMN{ine} {col.name} {col.type.compile(engine.dialect)}{default}"))
+
+
+def _blockers() -> str:
+    from sqlalchemy import text
+
+    try:
+        with engine.connect() as c:
+            rows = c.execute(text(
+                "select pid, state, left(query, 60) from pg_stat_activity "
+                "where datname = current_database() and pid <> pg_backend_pid() and state <> 'idle'")).all()
+        return "; ".join(f"{p} {s} {q!r}" for p, s, q in rows) or "nobody"
+    except Exception as e:  # noqa: BLE001
+        return str(e)[:80]

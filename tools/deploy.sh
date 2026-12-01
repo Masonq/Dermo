@@ -41,6 +41,9 @@ sudo -u postgres psql -tAc "select 1 from pg_database where datname='ulov'" | gr
 .venv/bin/pip install -q -r backend/requirements.txt
 (cd backend && ../.venv/bin/python -m pytest -q tests) || { echo "TESTS FAILED"; exit 1; }
 echo "== database tables"
+# leftovers of an interrupted deploy must not hold the tables
+pkill -f "from app.db import init_db" 2>/dev/null || true
+sudo -u postgres psql -d ulov -tAc "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname='ulov' and pid<>pg_backend_pid() and (state like 'idle in transaction%' or query ilike 'alter table%' or query ilike 'create table%')" | sed 's/^/   freed stuck sessions: /'
 (cd backend && ../.venv/bin/python -c "from app.db import init_db; init_db(); from app.scrape import ensure_stores; ensure_stores(); print('db ok')")
 
 # frontend (hashed file names + html never cached = no manual cache clearing after deploys)
