@@ -1,0 +1,9 @@
+[Unit]
+Description=Dermo price collection from pharmacy websites
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/dermo/backend
+ExecStart=/opt/dermo/.venv/bin/python -m app.scrape full
+TimeoutStartSec=5h
+ExecStartPost=/bin/bash /opt/dermo/tools/push-report.sh

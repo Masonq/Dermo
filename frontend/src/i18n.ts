@@ -1,0 +1,145 @@
+import { useSyncExternalStore } from 'react'
+
+export type Lang = 'sr' | 'ru' | 'en'
+
+const dict = {
+  tagline: { sr: 'Ista krema. Druga cena.', ru: 'Тот же крем. Другая цена.', en: 'Same cream. Different price.' },
+  heroSub: {
+    sr: 'Uporedite cene dermokozmetike u apotekama Srbije i kupite tamo gde je najjeftinije.',
+    ru: 'Сравните цены на дермокосметику в аптеках Сербии и покупайте там, где дешевле.',
+    en: 'Compare skincare prices across Serbian pharmacies and buy where it is cheapest.',
+  },
+  searchPh: { sr: 'Krema, serum, brend ili bar-kod…', ru: 'Крем, сыворотка, бренд или штрихкод…', en: 'Cream, serum, brand or barcode…' },
+  scan: { sr: 'Skeniraj', ru: 'Сканировать', en: 'Scan' },
+  scanTitle: { sr: 'Skenirajte bar-kod sa pakovanja', ru: 'Наведите камеру на штрихкод упаковки', en: 'Point the camera at the barcode' },
+  scanManual: { sr: 'ili upišite brojeve ispod bar-koda', ru: 'или введите цифры под штрихкодом', en: 'or type the digits under the barcode' },
+  scanNoCam: { sr: 'Kamera nije dostupna. Dozvolite pristup kameri ili upišite broj.', ru: 'Камера недоступна. Разрешите доступ к камере или введите номер.', en: 'Camera unavailable. Allow camera access or type the number.' },
+  scanNotFound: { sr: 'Ovaj proizvod još nemamo. Probajte pretragu po nazivu.', ru: 'Этого товара пока нет. Попробуйте поиск по названию.', en: 'We do not have this product yet. Try searching by name.' },
+  find: { sr: 'Pronađi', ru: 'Найти', en: 'Find' },
+  products: { sr: 'proizvoda', ru: 'товаров', en: 'products' },
+  pharmacies: { sr: 'apoteka', ru: 'аптек', en: 'pharmacies' },
+  compared: { sr: 'upoređeno u 2+ apoteke', ru: 'сравнено в 2+ аптеках', en: 'compared in 2+ pharmacies' },
+  updated: { sr: 'Cene ažurirane', ru: 'Цены обновлены', en: 'Prices updated' },
+  deals: { sr: 'Akcije', ru: 'Акции', en: 'Deals' },
+  dealsTitle: { sr: 'Najveći popusti danas', ru: 'Самые большие скидки сегодня', en: 'Biggest discounts today' },
+  spreadTitle: { sr: 'Ista stvar — različita cena', ru: 'Одно и то же — разная цена', en: 'Same product — different price' },
+  spreadSub: { sr: 'Koliko možete uštedeti samo izborom apoteke', ru: 'Сколько можно сэкономить, просто выбрав аптеку', en: 'How much you save just by choosing the pharmacy' },
+  popularTitle: { sr: 'Najtraženije', ru: 'Популярное', en: 'Popular' },
+  brands: { sr: 'Brendovi', ru: 'Бренды', en: 'Brands' },
+  categories: { sr: 'Kategorije', ru: 'Категории', en: 'Categories' },
+  all: { sr: 'Sve', ru: 'Все', en: 'All' },
+  seeAll: { sr: 'Sve', ru: 'Все', en: 'See all' },
+  from: { sr: 'od', ru: 'от', en: 'from' },
+  inStores: { sr: 'u {n} apoteka', ru: 'в {n} аптеках', en: 'in {n} pharmacies' },
+  inStore1: { sr: 'u 1 apoteci', ru: 'в 1 аптеке', en: 'in 1 pharmacy' },
+  save: { sr: 'ušteda do', ru: 'экономия до', en: 'save up to' },
+  sort: { sr: 'Sortiraj', ru: 'Сортировка', en: 'Sort' },
+  sort_popular: { sr: 'Najbolje poređeno', ru: 'Лучше сравнено', en: 'Best compared' },
+  sort_cheap: { sr: 'Najjeftinije', ru: 'Сначала дешёвые', en: 'Cheapest' },
+  sort_expensive: { sr: 'Najskuplje', ru: 'Сначала дорогие', en: 'Most expensive' },
+  sort_discount: { sr: 'Najveći popust', ru: 'Самая большая скидка', en: 'Biggest discount' },
+  sort_spread: { sr: 'Najveća razlika', ru: 'Самая большая разница', en: 'Biggest difference' },
+  onlyMulti: { sr: 'U 2+ apoteke', ru: 'В 2+ аптеках', en: 'In 2+ pharmacies' },
+  onlySale: { sr: 'Na akciji', ru: 'Со скидкой', en: 'On sale' },
+  results: { sr: 'rezultata', ru: 'результатов', en: 'results' },
+  nothing: { sr: 'Ništa nije pronađeno', ru: 'Ничего не найдено', en: 'Nothing found' },
+  nothingSub: { sr: 'Probajte kraći upit ili drugi brend.', ru: 'Попробуйте короче или другой бренд.', en: 'Try a shorter query or another brand.' },
+  more: { sr: 'Prikaži još', ru: 'Показать ещё', en: 'Show more' },
+  bestPrice: { sr: 'Najniža cena', ru: 'Лучшая цена', en: 'Best price' },
+  offers: { sr: 'Cene po apotekama', ru: 'Цены по аптекам', en: 'Prices by pharmacy' },
+  buy: { sr: 'Kupi', ru: 'Купить', en: 'Buy' },
+  outOfStock: { sr: 'Nema na stanju', ru: 'Нет в наличии', en: 'Out of stock' },
+  delivery: { sr: 'dostava', ru: 'доставка', en: 'delivery' },
+  freeDelivery: { sr: 'besplatna dostava', ru: 'бесплатная доставка', en: 'free delivery' },
+  freeFrom: { sr: 'besplatno od {x}', ru: 'бесплатно от {x}', en: 'free from {x}' },
+  perPiece: { sr: '{x} po komadu', ru: '{x} за штуку', en: '{x} per piece' },
+  totalWith: { sr: 'sa dostavom', ru: 'с доставкой', en: 'with delivery' },
+  history: { sr: 'Kretanje najniže cene', ru: 'Динамика лучшей цены', en: 'Lowest price history' },
+  low30: { sr: 'Najniža cena u 30 dana', ru: 'Минимум за 30 дней', en: '30-day low' },
+  bestNow: { sr: 'Sada je najniža cena u poslednjih 30 dana', ru: 'Сейчас самая низкая цена за 30 дней', en: 'Lowest price in the last 30 days' },
+  notify: { sr: 'Obavesti me kad pojeftini', ru: 'Сообщить, когда подешевеет', en: 'Notify me when cheaper' },
+  notifySub: { sr: 'Poruka stiže u Telegram', ru: 'Сообщение придёт в Telegram', en: 'Message arrives in Telegram' },
+  notifySoon: { sr: 'Obaveštenja uskoro', ru: 'Уведомления скоро', en: 'Alerts coming soon' },
+  addBasket: { sr: 'U korpu za poređenje', ru: 'В корзину для сравнения', en: 'Add to compare basket' },
+  inBasket: { sr: 'U korpi', ru: 'В корзине', en: 'In basket' },
+  otherSizes: { sr: 'Druga pakovanja', ru: 'Другие объёмы', en: 'Other sizes' },
+  similar: { sr: 'Slično od istog brenda', ru: 'Похожее того же бренда', en: 'More from this brand' },
+  basket: { sr: 'Korpa', ru: 'Корзина', en: 'Basket' },
+  basketTitle: { sr: 'Gde je cela korpa najjeftinija', ru: 'Где вся корзина дешевле', en: 'Where the whole basket is cheapest' },
+  basketEmpty: { sr: 'Korpa je prazna', ru: 'Корзина пуста', en: 'Basket is empty' },
+  basketEmptySub: { sr: 'Dodajte nekoliko proizvoda — izračunaćemo u kojoj apoteci je sve zajedno najjeftinije, sa dostavom.', ru: 'Добавьте несколько товаров — посчитаем, в какой аптеке всё вместе дешевле с доставкой.', en: 'Add a few products and we will find the pharmacy where everything together is cheapest, delivery included.' },
+  oneStore: { sr: 'Sve u jednoj apoteci', ru: 'Всё в одной аптеке', en: 'Everything in one pharmacy' },
+  split: { sr: 'Najjeftinije podeljeno', ru: 'Дешевле всего с разбивкой', en: 'Cheapest when split' },
+  splitSub: { sr: 'Svaki proizvod iz apoteke gde je najjeftiniji', ru: 'Каждый товар из аптеки, где он дешевле всего', en: 'Each product from its cheapest pharmacy' },
+  missing: { sr: 'nema {n} od proizvoda', ru: 'нет {n} из товаров', en: '{n} item(s) missing' },
+  total: { sr: 'Ukupno', ru: 'Итого', en: 'Total' },
+  remove: { sr: 'Ukloni', ru: 'Убрать', en: 'Remove' },
+  deliveryUnknown: { sr: 'dostava po ceniku apoteke', ru: 'доставка по тарифу аптеки', en: 'delivery per pharmacy rates' },
+  cheapest: { sr: 'Najjeftinije', ru: 'Дешевле всего', en: 'Cheapest' },
+  home: { sr: 'Početna', ru: 'Главная', en: 'Home' },
+  search: { sr: 'Pretraga', ru: 'Поиск', en: 'Search' },
+  how1: { sr: 'Pronađite proizvod ili skenirajte bar-kod', ru: 'Найдите товар или отсканируйте штрихкод', en: 'Find a product or scan its barcode' },
+  how2: { sr: 'Vidite cene u svim apotekama, od najniže', ru: 'Смотрите цены во всех аптеках, от самой низкой', en: 'See prices in all pharmacies, cheapest first' },
+  how3: { sr: 'Kupite direktno na sajtu apoteke', ru: 'Покупайте прямо на сайте аптеки', en: 'Buy directly on the pharmacy website' },
+  disclaimer: {
+    sr: 'Cene preuzimamo sa javnih sajtova apoteka i ažuriramo ih dva puta dnevno. Konačnu cenu i dostupnost proverite kod apoteke.',
+    ru: 'Цены берём с открытых сайтов аптек и обновляем дважды в день. Итоговую цену и наличие уточняйте в аптеке.',
+    en: 'Prices are taken from public pharmacy websites and refreshed twice a day. Check the final price and stock with the pharmacy.',
+  },
+  forStores: { sr: 'Za apoteke: pošaljite nam fid sa cenama', ru: 'Для аптек: пришлите фид с ценами', en: 'For pharmacies: send us your price feed' },
+  cat_lice: { sr: 'Lice', ru: 'Лицо', en: 'Face' },
+  cat_telo: { sr: 'Telo', ru: 'Тело', en: 'Body' },
+  cat_sunce: { sr: 'Zaštita od sunca', ru: 'Защита от солнца', en: 'Sun care' },
+  cat_kosa: { sr: 'Kosa', ru: 'Волосы', en: 'Hair' },
+  cat_bebe: { sr: 'Bebe i deca', ru: 'Малыши', en: 'Baby' },
+  cat_ciscenje: { sr: 'Čišćenje', ru: 'Очищение', en: 'Cleansing' },
+  cat_korea: { sr: 'Korejska nega', ru: 'Корейский уход', en: 'K-beauty' },
+  cat_ostalo: { sr: 'Ostalo', ru: 'Другое', en: 'Other' },
+  back: { sr: 'Nazad', ru: 'Назад', en: 'Back' },
+  barcode: { sr: 'Bar-kod', ru: 'Штрихкод', en: 'Barcode' },
+  checked: { sr: 'provereno', ru: 'проверено', en: 'checked' },
+  diffBadge: { sr: 'razlika {x}', ru: 'разница {x}', en: '{x} difference' },
+} as const
+
+export type Key = keyof typeof dict
+
+const LS = 'dermo.lang'
+function initial(): Lang {
+  try {
+    const v = localStorage.getItem(LS)
+    if (v === 'sr' || v === 'ru' || v === 'en') return v
+  } catch { /* storage unavailable */ }
+  const n = (navigator.language || '').toLowerCase()
+  if (n.startsWith('ru') || n.startsWith('uk') || n.startsWith('be')) return 'ru'
+  if (n.startsWith('sr') || n.startsWith('hr') || n.startsWith('bs') || n.startsWith('me')) return 'sr'
+  return 'sr'
+}
+
+let lang: Lang = initial()
+const subs = new Set<() => void>()
+export function setLang(l: Lang) {
+  lang = l
+  try { localStorage.setItem(LS, l) } catch { /* ignore */ }
+  document.documentElement.lang = l
+  subs.forEach((f) => f())
+}
+export function useLang(): Lang {
+  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => lang)
+}
+export function t(k: Key, vars?: Record<string, string | number>): string {
+  let s: string = dict[k][lang] ?? dict[k].sr
+  if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b))
+  return s
+}
+export function useT() {
+  useLang()
+  return t
+}
+
+export function rsd(x: number | null | undefined): string {
+  if (x == null) return '—'
+  return Math.round(x).toLocaleString('de-DE') + ' RSD'
+}
+export function num(x: number): string {
+  return Math.round(x).toLocaleString('de-DE')
+}
