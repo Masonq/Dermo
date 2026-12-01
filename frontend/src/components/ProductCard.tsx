@@ -56,7 +56,7 @@ function ProductCard({ c, i = 0, savedPrice, varied = false }: { c: Card; i?: nu
       className={'card' + (gone ? ' gone' : '')}
       style={{ ['--i' as string]: Math.min(i, 12), ['--ar' as string]: varied ? RATIOS[c.id % RATIOS.length] : '3 / 4' }}
     >
-      <div className={'ph' + (loaded ? ' ok' : '')}>
+      <div className={'ph' + (loaded ? ' ok' : '') + (c.fit ? ' contain' : '')}>
         {c.i && <img src={c.i} alt={c.t} loading="lazy" decoding="async" onLoad={() => setLoaded(true)} />}
         {c.i2 && <img className="alt" src={c.i2} alt="" loading="lazy" decoding="async" />}
         {c.d > 0 && !gone && <span className="badge">−{c.d}%</span>}

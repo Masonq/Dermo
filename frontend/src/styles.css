@@ -684,3 +684,16 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 }
 
 img.broken { visibility: hidden; }
+
+/* product photos on white (sneaker shops): whole photo, white canvas, no crop */
+.card .ph.contain, .card .ph.contain.ok { background: #fff; }
+.card .ph.contain img { object-fit: contain; padding: 8%; }
+.g-main.contain, .g-main.contain .g-slide.ok { background: #fff; }
+.g-main.contain .g-slide img { object-fit: contain; padding: 6%; }
+.g-thumbs.contain button { background: #fff; }
+.g-thumbs.contain img { object-fit: contain; }
+.sw-card.contain { background: #fff; }
+.sw-card.contain img { object-fit: contain; padding: 10% 6% 30%; }
+.lk.contain { background: #fff; }
+.lk.contain img { object-fit: contain; padding: 10% 8% 26%; }
+.sv-img.contain { object-fit: contain; background: #fff; padding: 22% 6% 40%; }

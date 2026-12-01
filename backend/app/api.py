@@ -65,6 +65,14 @@ def _my_tokens(letter: str, shoe: str, waist: str) -> list[str]:
     return t
 
 
+CONTAIN = {"buzz", "sportvision"}  # product photos on white: show whole, never crop
+
+
+def _img(u: str) -> str:
+    """Larger copy of shop thumbnails (NBShop lists 350 px, 800 px exist)."""
+    return (u or "").replace("/thumbs_350/", "/thumbs_800/").replace("_350_350px", "_800_800px")
+
+
 def _card(p: Product, st: Store, mine: list[str]) -> dict:
     now = datetime.utcnow()
     low_mine = bool(mine) and any(f" {t} " in (p.low_tokens or "") for t in mine)
@@ -76,8 +84,9 @@ def _card(p: Product, st: Store, mine: list[str]) -> dict:
         "p": round(p.price),
         "o": round(p.old_price) if p.old_price else None,
         "d": p.discount,
-        "i": p.image,
-        "i2": p.image2,
+        "i": _img(p.image),
+        "i2": _img(p.image2),
+        "fit": st.slug in CONTAIN,
         "h": p.honest,
         "c": p.category,
         "g": p.gender,
@@ -292,7 +301,7 @@ def item(pid: int, letter: str = "", shoe: str = "", waist: str = ""):
 def _photos(p: Product) -> list[str]:
     out = list(p.images or [])
     if not out:
-        out = [x for x in (p.image, p.image2) if x]
+        out = [_img(x) for x in (p.image, p.image2) if x]
     return out[:12]
 
 

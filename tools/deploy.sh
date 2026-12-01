@@ -83,6 +83,13 @@ nginx -t && systemctl reload nginx
 # first price collection runs in the background (takes 1–2 hours, the site fills up as it goes)
 if [ ! -f reports/scrape-full.json ] || [ "$RESTART_SCRAPE" = 1 ]; then systemctl start --no-block ulov-scrape.service; echo "price collection started"; fi
 
+# a running collection keeps old collector code in memory: restart it when that code changed
+CODE=$(cat backend/app/scrape.py backend/app/normalize.py backend/app/trends.py backend/app/scrapers/*.py | sha1sum | cut -c1-12)
+if [ "$(cat reports/.collector 2>/dev/null)" != "$CODE" ]; then
+  if systemctl is-active --quiet ulov-scrape.service; then systemctl restart --no-block ulov-scrape.service; echo "price collection restarted with the new code"; fi
+  echo "$CODE" > reports/.collector
+fi
+
 sleep 2
 echo "api: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/meta)  site: $(curl -s -o /dev/null -w '%{http_code}' https://$DOMAIN/)"
 systemctl --no-pager --lines=0 status ulov-api | grep -E 'Active|●' || true

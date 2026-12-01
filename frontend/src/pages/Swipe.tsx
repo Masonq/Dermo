@@ -144,7 +144,7 @@ export default function Swipe() {
             return (
               <div
                 key={c.id}
-                className={'sw-card' + (isTop ? ' top' : '') + (isTop && !drag.on ? ' anim' : '')}
+                className={'sw-card' + (c.fit ? ' contain' : '') + (isTop ? ' top' : '') + (isTop && !drag.on ? ' anim' : '')}
                 style={
                   isTop
                     ? { transform: `translate3d(${x}px, ${fly ? drag.y : drag.y}px, 0) rotate(${rot}deg)` }

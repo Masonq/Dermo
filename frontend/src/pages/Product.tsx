@@ -115,7 +115,7 @@ export default function Product() {
       </div>
       {copied && <div className="toast">{copied}</div>}
       <div className="pdp-grid">
-        <Gallery imgs={imgs} alt={`${it.b} ${it.t}`} badge={it.d > 0 && it.sale ? `−${it.d}%` : undefined} />
+        <Gallery contain={!!it.fit} imgs={imgs} alt={`${it.b} ${it.t}`} badge={it.d > 0 && it.sale ? `−${it.d}%` : undefined} />
 
         <div className="info">
           <div className="row1">

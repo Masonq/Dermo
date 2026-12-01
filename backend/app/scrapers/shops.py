@@ -319,8 +319,8 @@ def _nb_item(block: str, gender: str, base: str) -> Item | None:
     m = re.search(r'<a href="([^"]+)"', block)
     if not m:
         return None
-    imgs = re.findall(r"data-original-img='([^']+)'", block[:6000])
-    imgs = [i for i in imgs if "slike-proizvoda" in i]
+    imgs = re.findall(r"""(?:data-original-img|src)=["']([^"']*slike[-_]proizvoda[^"']*)["']""", block[:8000])
+    imgs = list(dict.fromkeys(nb_big(i) for i in imgs))
     to_abs = lambda u: u if u.startswith("http") else base + u  # noqa: E731
     title = (a.get("productname") or "").strip()
     brand = (a.get("productbrand") or "").strip().title()
@@ -339,18 +339,29 @@ def _nb_item(block: str, gender: str, base: str) -> Item | None:
     )
 
 
+def nb_big(u: str) -> str:
+    """NBShop thumbnails: 350 px in listings, 800 px exist for every photo."""
+    return u.replace("/thumbs_350/", "/thumbs_800/").replace("_350_350px", "_800_800px")
+
+
 def _nb_page(f: Fetcher, url: str, base: str) -> tuple[list | None, list]:
     page = f.get(url)
     if not page:
         return None, []
-    imgs = []
-    for u in re.findall(r'(/files/thumbs/files/images/slike-proizvoda/[^"\'\s]+/thumbs_900/[^"\'\s]+?\.(?:jpe?g|png|webp))', page):
-        u = base + u
-        if u not in imgs:
-            imgs.append(u)
+    best: dict[str, tuple[int, str]] = {}  # photo -> (size, url): the largest copy of every photo
+    order: list[str] = []
+    for u, size in re.findall(r'(/files/thumbs/files/images/slike[-_]proizvoda/[^"\'\s]+/thumbs_(900|800)/[^"\'\s]+?\.(?:jpe?g|png)(?:\.webp)?)', page):
+        key = re.sub(r"_(900|800)_\1px", "", u.rsplit("/", 1)[1])
+        folder = u.split("/thumbs_")[0]
+        k = folder + "/" + key
+        if k not in best:
+            order.append(k)
+        if k not in best or int(size) > best[k][0]:
+            best[k] = (int(size), base + u)
+    imgs = [best[k][1] for k in order]
     if imgs:  # the page also shows other colours: keep this product's folder only
-        folder = imgs[0].rsplit("/thumbs_900/", 1)[0]
-        imgs = [u for u in imgs if u.startswith(folder + "/")]
+        folder = order[0].rsplit("/", 1)[0]
+        imgs = [best[k][1] for k in order if k.startswith(folder + "/")]
     return _nb_sizes(page), imgs[:10]
 
 

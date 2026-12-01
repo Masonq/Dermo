@@ -64,7 +64,7 @@ export default function Outfit() {
         <>
           <div className={'look n' + look.items.length} key={spin}>
             {look.items.map((c, i) => (
-              <Link to={`/p/${c.id}`} key={c.id} className={'lk lk' + i} style={{ ['--i' as string]: i }}>
+              <Link to={`/p/${c.id}`} key={c.id} className={'lk lk' + i + (c.fit ? ' contain' : '')} style={{ ['--i' as string]: i }}>
                 <img src={c.i} alt={c.t} loading="lazy" />
                 <span className="lk-slot">{SLOT[c.c] ?? 'Komad'}</span>
                 <div className="lk-info">

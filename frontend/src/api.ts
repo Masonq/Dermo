@@ -15,6 +15,7 @@ export type Card = {
   fresh: boolean
   hit?: boolean
   col?: string
+  fit?: boolean
   sz: [string, number][]
   active?: boolean
   sale?: boolean

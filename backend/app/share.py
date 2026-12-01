@@ -70,9 +70,15 @@ def story_png(p, store, site: str) -> Path:
     # photo card
     box = (72, 200, W - 72, 200 + 1150)
     bw, bh = box[2] - box[0], box[3] - box[1]
-    ph = _photo((p.images or [p.image])[0] if p.images else p.image)
+    from .api import _img
+
+    ph = _photo((p.images or [p.image])[0] if p.images else _img(p.image))
     card = Image.new("RGB", (bw, bh), (236, 235, 230))
-    if ph:
+    if ph and store.slug in ("buzz", "sportvision"):  # product on white: whole photo, centred
+        card = Image.new("RGB", (bw, bh), (255, 255, 255))
+        ph.thumbnail((bw - 80, bh - 80), Image.LANCZOS)
+        card.paste(ph, ((bw - ph.width) // 2, (bh - ph.height) // 2))
+    elif ph:
         card = ImageOps.fit(ph, (bw, bh), Image.LANCZOS, centering=(0.5, 0.35))
     mask = Image.new("L", (bw, bh), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, bw, bh), radius=48, fill=255)

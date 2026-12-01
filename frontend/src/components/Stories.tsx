@@ -247,7 +247,7 @@ function StoryViewer({
           }}
           onPointerCancel={() => (setPaused(false), setDy(0))}
         >
-          {c ? <img key={c.id} src={c.i} alt={c.t} className="sv-img" draggable={false} /> : <div className="sv-load" />}
+          {c ? <img key={c.id} src={c.i} alt={c.t} className={'sv-img' + (c.fit ? ' contain' : '')} draggable={false} /> : <div className="sv-load" />}
           {c && c.d > 0 && <span className="badge big">−{c.d}%</span>}
         </div>
         {c && (

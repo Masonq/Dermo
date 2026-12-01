@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom'
 import Lightbox from './Lightbox'
 
 /** Product photos: swipe on the phone, arrows and thumbnails on desktop, tap to open full screen. */
-export default function Gallery({ imgs, alt, badge }: { imgs: string[]; alt: string; badge?: string }) {
+export default function Gallery({ imgs, alt, badge, contain = false }: { imgs: string[]; alt: string; badge?: string; contain?: boolean }) {
   const [i, setI] = useState(0)
   const [box, setBox] = useState<number | null>(null)
   const [loaded, setLoaded] = useState<Record<number, boolean>>({})
@@ -28,7 +28,7 @@ export default function Gallery({ imgs, alt, badge }: { imgs: string[]; alt: str
 
   return (
     <div className="gallery">
-      <div className="g-main">
+      <div className={'g-main' + (contain ? ' contain' : '')}>
         <div className="g-track" ref={track} onScroll={onScroll}>
           {imgs.map((src, j) => (
             <button key={src} className={'g-slide' + (loaded[j] ? ' ok' : '')} onClick={() => setBox(j)} aria-label="Otvori sliku preko celog ekrana">
@@ -66,7 +66,7 @@ export default function Gallery({ imgs, alt, badge }: { imgs: string[]; alt: str
         )}
       </div>
       {imgs.length > 1 && (
-        <div className="g-thumbs">
+        <div className={'g-thumbs' + (contain ? ' contain' : '')}>
           {imgs.map((src, j) => (
             <button key={src} className={j === i ? 'on' : ''} onClick={() => show(j)} aria-label={`Slika ${j + 1}`}>
               <img src={src} alt="" loading="lazy" />
