@@ -45,7 +45,7 @@ echo "== database tables"
 
 # frontend (hashed file names + html never cached = no manual cache clearing after deploys)
 echo "== site build: installing packages and building (1-4 min, no output while it works)"
-(cd frontend && npm ci --no-audit --no-fund --loglevel=error && npm run build)
+(cd frontend && npm ci --no-audit --no-fund && npm run build)
 
 # services
 echo "== services and https"

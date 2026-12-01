@@ -41,9 +41,11 @@ def init_db():
         try:
             _add_missing_columns()
             return
-        except OperationalError:
-            if attempt == 59:
+        except OperationalError as e:
+            # only a busy table is worth waiting for; any other database problem must be visible at once
+            if "lock" not in str(e).lower() or attempt == 59:
                 raise
+            print("table is busy (price collection is writing), waiting 5 s…", flush=True)
             time.sleep(5)
 
 
