@@ -745,7 +745,7 @@ body { overflow-x: hidden; }
 .nearpage .page-title { margin-bottom: -6px; }
 .near-ask { display: grid; justify-items: center; gap: 14px; padding: 28px 20px; text-align: center; }
 .near-note { margin: 0; }
-.spin { animation: spin 1s linear infinite; }
+.rot { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* basket: terms + hand-over */
@@ -801,3 +801,42 @@ body { overflow-x: hidden; }
   .sshop em { width: 15px; height: 15px; right: -3px; bottom: -3px; }
 }
 @media (prefers-reduced-motion: reduce) { .sstage-bar i, .sshop.now .smark { animation: none; } }
+
+/* live sort show */
+.lcell { position: relative; display: flex; min-width: 0; }
+.lcell > .pcard { flex: 1; min-width: 0; }
+.lgrid .pcard { animation: none; }
+.lgrid.ph-spin .pcard { animation: card-in .45s calc(var(--p, 0) * .045s) cubic-bezier(.2,.8,.2,1) both; }
+.lgrid .lcell.fresh .pcard { animation: card-in .45s calc(var(--p, 0) * .035s) cubic-bezier(.2,.8,.2,1) both; }
+.pcard-price.spin { color: var(--accent); font-variant-numeric: tabular-nums; filter: blur(.4px); }
+.lcell.locked .pcard-price { animation: lock .45s ease-out both; }
+@keyframes lock { 0% { transform: scale(1.18); color: var(--good); } 100% { transform: none; color: var(--ink); } }
+.lgrid.ph-spin .pcard, .lgrid.ph-sort .pcard { pointer-events: none; }
+.lsort { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: #e9f2ff; color: var(--accent-ink); font-weight: 650; font-size: 14px; animation: stage-in .3s ease both; }
+.lsort svg { flex: none; }
+.lsort.ph-spin svg, .lsort.ph-sort svg { animation: wobble .5s ease-in-out infinite alternate; }
+.lsort.ph-win { background: #fff4e0; color: #9a5800; }
+.lsort.ph-win svg { animation: pop .4s cubic-bezier(.3,1.6,.5,1) both; }
+.lsort-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); animation: lsort-fill 1.9s linear both; }
+.lsort.ph-win .lsort-bar { background: var(--cta); width: 100%; animation: none; }
+@keyframes lsort-fill { from { width: 0; } to { width: 100%; } }
+@keyframes wobble { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+.lcell.win { z-index: 3; }
+.lcell.win > .pcard { box-shadow: 0 0 0 3px var(--cta), 0 18px 40px -12px rgba(255, 106, 0, .55); animation: win-bump .6s cubic-bezier(.3,1.5,.5,1) both; }
+.lcell.win .pcard-price { color: var(--cta); }
+@keyframes win-bump { 0% { transform: translateY(-26px) scale(1.06); } 60% { transform: translateY(4px) scale(.99); } 100% { transform: none; } }
+.crown { position: absolute; top: -12px; left: 50%; translate: -50% 0; z-index: 4; padding: 5px 12px; border-radius: 999px; background: linear-gradient(135deg, #ff8a2a, #ff5a00); color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 16px -4px rgba(255, 90, 0, .6); animation: crown-in .55s .15s cubic-bezier(.3,1.7,.5,1) both; }
+@keyframes crown-in { from { transform: translateY(-14px) scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+.confetti { position: absolute; left: 50%; top: 35%; width: 0; height: 0; pointer-events: none; z-index: 5; }
+.confetti i { position: absolute; width: 8px; height: 12px; border-radius: 2px; opacity: 0;
+  background: hsl(calc(var(--k) * 47), 90%, 58%);
+  --a: calc(var(--k) * 20deg);
+  animation: confetti 1.1s calc(var(--k) * 12ms) cubic-bezier(.15,.7,.3,1) both; }
+@keyframes confetti {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-130px) rotate(540deg); }
+}
+@media (max-width: 860px) {
+  .crown { font-size: 11px; padding: 4px 10px; top: -10px; }
+}

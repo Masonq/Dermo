@@ -5,7 +5,7 @@ import { get, qs, type Card } from '../api'
 import { num, rsd, useT, type Key } from '../i18n'
 import SearchBox from '../components/SearchBox'
 import SearchProgress from '../components/SearchProgress'
-import { Grid } from '../components/ProductCard'
+import LiveGrid from '../components/LiveGrid'
 import { useMeta } from './Home'
 import { useMinDuration } from '../fx'
 
@@ -25,7 +25,9 @@ export default function Search() {
   const q = sp.get('q') || ''
   const brands = (sp.get('brand') || '').split('|').filter(Boolean)
   const cat = sp.get('cat') || ''
-  const sort = sp.get('sort') || 'popular'
+  // Aviasales mechanic: a text search starts from the cheapest
+  const defSort = q ? 'cheap' : 'popular'
+  const sort = sp.get('sort') || defSort
   const multi = sp.get('multi') === '1'
   const sale = sp.get('sale') === '1'
   const pmin = sp.get('pmin') || ''
@@ -37,9 +39,10 @@ export default function Search() {
   const [sheet, setSheet] = useState(false)
   // a new query gets the full search stage; filter tweaks a short one
   const lastQ = useRef<string | null>(null)
-  const stageMs = lastQ.current === q ? 650 : 1700
+  const stageMs = lastQ.current === q ? 550 : 1100
   const showProgress = useMinDuration(loading, stageMs)
-  useEffect(() => { if (!loading) lastQ.current = q }, [loading, q])
+  // remembered after the results are on screen, so the show plays once per new query
+  useEffect(() => { if (!showProgress && !loading) lastQ.current = q }, [showProgress, loading, q])
 
   const key = qs({ q, brand: brands.join('|'), cat, sort, multi, sale, pmin, pmax })
   useEffect(() => {
@@ -117,7 +120,7 @@ export default function Search() {
             ['discount', 'tabDiscount', best.discount, best.discount ? `−${Math.round(best.discount.discount * 100)}%` : ''],
             ['popular', 'tabPopular', best.popular, best.popular ? t('inStores', { n: best.popular.stores }) : ''],
           ] as const).map(([s, label, c, val]) => c && (
-            <button key={s} role="tab" aria-selected={sort === s} className={'btab' + (sort === s ? ' on' : '')} onClick={() => set({ sort: s === 'popular' ? '' : s })}>
+            <button key={s} role="tab" aria-selected={sort === s} className={'btab' + (sort === s ? ' on' : '')} onClick={() => set({ sort: s === defSort ? '' : s })}>
               <span className="btab-l">{t(label as Key)}</span>
               <b>{val}</b>
               <small>{c.brand} {c.name}</small>
@@ -137,7 +140,7 @@ export default function Search() {
             {cat && <button className="chip on" onClick={() => set({ cat: '' })}>{t(('cat_' + cat) as Key)} <IconX size={14} /></button>}
             {res && !showProgress && <span className="count muted">{num(res.total)} {t('results', { n: res.total })}</span>}
             <label className="sort">
-              <select value={sort} onChange={(e) => set({ sort: e.target.value === 'popular' ? '' : e.target.value })} aria-label={t('sort')}>
+              <select value={sort} onChange={(e) => set({ sort: e.target.value === defSort ? '' : e.target.value })} aria-label={t('sort')}>
                 {SORTS.map((s) => <option key={s} value={s}>{t(('sort_' + s) as Key)}</option>)}
               </select>
             </label>
@@ -146,7 +149,7 @@ export default function Search() {
           {res && res.total === 0 && !showProgress && (
             <div className="empty"><h3>{t('nothing')}</h3><p className="muted">{t('nothingSub')}</p>{nFilters > 0 && <button className="btn" onClick={() => setSp(q ? { q } : {}, { replace: true })}>{t('reset')}</button>}</div>
           )}
-          {!showProgress && <div className="reveal"><Grid items={items} /></div>}
+          {!showProgress && res && <LiveGrid key={key} items={items} play={lastQ.current !== q} winnerLabel={t('bestPriceTag')} />}
           {!showProgress && res && items.length < res.total && (
             <div className="center pad"><button className="btn" onClick={loadMore}>{t('more')}</button></div>
           )}

@@ -3,7 +3,13 @@ import type { Card } from '../api'
 import { rsd, num, useT } from '../i18n'
 import Img from './Img'
 
-export default function ProductCard({ p, i = 0 }: { p: Card; i?: number }) {
+// random digits of the same length while the price is "being looked up"
+function fake(v: number | null) {
+  const d = String(Math.round(v ?? 1000)).length
+  return Math.floor(10 ** (d - 1) + Math.random() * 9 * 10 ** (d - 1))
+}
+
+export default function ProductCard({ p, i = 0, spin = false }: { p: Card; i?: number; spin?: boolean }) {
   const t = useT()
   const diff = p.max && p.min && p.stores > 1 ? p.max - p.min : 0
   return (
@@ -17,7 +23,7 @@ export default function ProductCard({ p, i = 0 }: { p: Card; i?: number }) {
         <div className="pcard-name">{p.name}</div>
         {p.size && <div className="pcard-size">{p.size}</div>}
         <div className="pcard-foot">
-          <div className="pcard-price"><span className="muted">{t('from')}</span> {rsd(p.min)}</div>
+          <div className={'pcard-price' + (spin ? ' spin' : '')}><span className="muted">{t('from')}</span> {rsd(spin ? fake(p.min) : p.min)}</div>
           <div className="pcard-meta">
             {p.stores > 1 ? t('inStores', { n: p.stores }) : t('inStore1')}
             {diff >= 100 && <span className="diff">{t('diffBadge', { x: num(diff) })}</span>}

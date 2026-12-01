@@ -29,7 +29,7 @@ export default function NearPanel({ stores }: { stores: { slug: string; name: st
         <div><h3>{t('nearMe')}</h3><span className="muted small">{t('nearSub')}</span></div>
         {state !== 'ok' && (
           <button className="btn near-btn" onClick={ask} disabled={state === 'busy'}>
-            {state === 'busy' ? <><IconLoader2 size={17} className="spin" /> {t('locating')}</> : <><IconNavigation size={17} /> {t('nearShow')}</>}
+            {state === 'busy' ? <><IconLoader2 size={17} className="rot" /> {t('locating')}</> : <><IconNavigation size={17} /> {t('nearShow')}</>}
           </button>
         )}
       </div>

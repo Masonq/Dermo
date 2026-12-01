@@ -26,7 +26,7 @@ export default function Near() {
         <div className="near-ask panel">
           <span className="near-ic big"><IconMapPin size={30} /></span>
           <button className="btn cta" onClick={ask} disabled={state === 'busy'}>
-            {state === 'busy' ? <><IconLoader2 size={18} className="spin" /> {t('locating')}</> : <><IconNavigation size={18} /> {t('nearShow')}</>}
+            {state === 'busy' ? <><IconLoader2 size={18} className="rot" /> {t('locating')}</> : <><IconNavigation size={18} /> {t('nearShow')}</>}
           </button>
           {state === 'denied' && <p className="near-msg">{t('geoDenied')}</p>}
         </div>
