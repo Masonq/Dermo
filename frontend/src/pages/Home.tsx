@@ -72,7 +72,7 @@ export default function Home() {
         <div className="cats">
           {meta.categories.map((c, i) => (
             <Link key={c.slug} className="cat" to={`/s?cat=${c.slug}`} style={{ ['--i' as string]: i, ['--c' as string]: (CAT_ICON[c.slug] || CAT_ICON.ostalo)[1] }}>
-              <span className="cat-ic">{(() => { const I = (CAT_ICON[c.slug] || CAT_ICON.ostalo)[0]; return <I size={24} stroke={1.8} /> })()}</span>
+              <span className="cat-ic">{c.image ? <Img src={c.image} alt="" /> : (() => { const I = (CAT_ICON[c.slug] || CAT_ICON.ostalo)[0]; return <I size={26} stroke={1.8} /> })()}</span>
               <span className="cat-name">{t(('cat_' + c.slug) as Key)}</span>
               <small>{num(c.count)}</small>
             </Link>

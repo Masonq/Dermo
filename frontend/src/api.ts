@@ -14,7 +14,7 @@ export type ProductFull = Card & {
 export type Meta = {
   stores: { slug: string; name: string; url: string; delivery: number | null; free_from: number | null; items: number }[]
   brands: { name: string; count: number }[]
-  categories: { slug: string; count: number }[]
+  categories: { slug: string; count: number; image?: string }[]
   total: number; compared: number; offers: number; updated: string | null
 }
 export type BasketLine = { slug: string; offer: number; price: number; qty: number; cost: number; go: string }

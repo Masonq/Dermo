@@ -11,6 +11,7 @@ const dict = {
   },
   searchPh: { sr: 'Krema, serum, brend ili bar-kod…', ru: 'Крем, сыворотка, бренд или штрихкод…', en: 'Cream, serum, brand or barcode…' },
   scan: { sr: 'Skeniraj', ru: 'Сканировать', en: 'Scan' },
+  scanHead: { sr: 'Skener bar-koda', ru: 'Сканер штрихкода', en: 'Barcode scanner' },
   scanTitle: { sr: 'Skenirajte bar-kod sa pakovanja', ru: 'Наведите камеру на штрихкод упаковки', en: 'Point the camera at the barcode' },
   scanManual: { sr: 'ili upišite brojeve ispod bar-koda', ru: 'или введите цифры под штрихкодом', en: 'or type the digits under the barcode' },
   scanNoCam: { sr: 'Kamera nije dostupna. Dozvolite pristup kameri ili upišite broj.', ru: 'Камера недоступна. Разрешите доступ к камере или введите номер.', en: 'Camera unavailable. Allow camera access or type the number.' },
