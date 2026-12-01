@@ -40,12 +40,15 @@ sudo -u postgres psql -tAc "select 1 from pg_database where datname='ulov'" | gr
 .venv/bin/pip install -q --upgrade pip
 .venv/bin/pip install -q -r backend/requirements.txt
 (cd backend && ../.venv/bin/python -m pytest -q tests) || { echo "TESTS FAILED"; exit 1; }
+echo "== database tables"
 (cd backend && ../.venv/bin/python -c "from app.db import init_db; init_db(); from app.scrape import ensure_stores; ensure_stores(); print('db ok')")
 
 # frontend (hashed file names + html never cached = no manual cache clearing after deploys)
+echo "== site build: installing packages and building (1-4 min, no output while it works)"
 (cd frontend && npm ci --no-audit --no-fund --loglevel=error && npm run build)
 
 # services
+echo "== services and https"
 sed "s/__PORT__/$PORT/g" deploy/ulov-api.service > /etc/systemd/system/ulov-api.service
 cp deploy/ulov-scrape.service deploy/ulov-scrape.timer deploy/ulov-autodeploy.service deploy/ulov-autodeploy.timer /etc/systemd/system/
 systemctl daemon-reload
