@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { IconArrowLeft, IconBell, IconBrandTelegram, IconCheck, IconExternalLink, IconShoppingBagPlus, IconTrendingDown } from '@tabler/icons-react'
+import { IconArrowLeft, IconCheck, IconExternalLink, IconShoppingBagPlus, IconTrendingDown } from '@tabler/icons-react'
 import { get, type ProductFull } from '../api'
 import { rsd, useLang, useT } from '../i18n'
 import { basket, useBasket } from '../basket'
@@ -108,25 +108,15 @@ export default function Product() {
         {p.offers[0] && <p className="muted small">{t('checked')} {since(p.offers[0].seen, lang)}</p>}
       </section>
 
-      <section className="block two">
-        {p.history.length > 1 && (
+      {p.history.length > 1 && (
+        <section className="block two">
           <div className="panel">
             <h3>{t('history')}</h3>
             <PriceChart data={p.history} />
             {p.low30 && <p className="muted small">{t('low30')}: <b>{rsd(p.low30)}</b></p>}
           </div>
-        )}
-        <div className="panel notify">
-          <IconBell size={26} stroke={1.6} />
-          <h3>{t('notify')}</h3>
-          {p.alert_link ? (
-            <>
-              <p className="muted">{t('notifySub')}</p>
-              <a className="btn tg" href={p.alert_link} target="_blank" rel="noopener"><IconBrandTelegram size={18} /> Telegram</a>
-            </>
-          ) : <p className="muted">{t('notifySoon')}</p>}
-        </div>
-      </section>
+        </section>
+      )}
 
       {p.sizes.length > 0 && (
         <section className="block">

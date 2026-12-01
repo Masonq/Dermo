@@ -84,19 +84,6 @@ class PricePoint(Base):
     price: Mapped[float] = mapped_column(Float)
 
 
-class Alert(Base):
-    __tablename__ = "alerts"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
-    chat_id: Mapped[int] = mapped_column(BigInteger, index=True)
-    lang: Mapped[str] = mapped_column(String(4), default="sr")
-    target: Mapped[float | None] = mapped_column(Float, nullable=True)  # notify when min price <= target
-    last_price: Mapped[float | None] = mapped_column(Float, nullable=True)
-    active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created: Mapped[datetime] = mapped_column(DateTime, default=now)
-    product: Mapped[Product] = relationship()
-
-
 class Event(Base):
     """Anonymous counters: searches, clicks to stores (for future store deals)."""
     __tablename__ = "events"

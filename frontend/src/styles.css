@@ -237,7 +237,7 @@ p { margin: 0; }
 .tag.green.solid { background: var(--accent); color: #fff; }
 .tag.gray { background: var(--line-2); color: var(--muted); }
 
-.two { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; }
+.two { display: grid; grid-template-columns: minmax(0, 760px); gap: 16px; }
 .panel { background: var(--card); border: 1px solid var(--line-2); border-radius: var(--r); padding: 20px; }
 .panel h3 { margin-bottom: 12px; }
 .notify { display: grid; gap: 8px; align-content: center; justify-items: start; color: var(--accent-ink); }

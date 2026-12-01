@@ -26,8 +26,6 @@ if [ ! -f .env ]; then
   cat > .env <<ENV
 DATABASE_URL=postgresql+psycopg://dermo:$PW@localhost/dermo
 SITE_URL=https://$DOMAIN
-BOT_TOKEN=${BOT_TOKEN:-}
-BOT_USERNAME=${BOT_USERNAME:-}
 ADMIN_TOKEN=$(openssl rand -hex 12)
 ENV
   chmod 600 .env
@@ -48,11 +46,11 @@ sudo -u postgres psql -tAc "select 1 from pg_database where datname='dermo'" | g
 
 # services
 sed "s/__PORT__/$PORT/g" deploy/dermo-api.service > /etc/systemd/system/dermo-api.service
-cp deploy/dermo-bot.service deploy/dermo-scrape.service deploy/dermo-scrape.timer /etc/systemd/system/
+cp deploy/dermo-scrape.service deploy/dermo-scrape.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now dermo-scrape.timer >/dev/null
-systemctl enable dermo-api dermo-bot >/dev/null
-systemctl restart dermo-api dermo-bot
+systemctl enable dermo-api >/dev/null
+systemctl restart dermo-api
 
 # nginx + https
 sed "s/__DOMAIN__/$DOMAIN/g; s/__PORT__/$PORT/g" deploy/nginx.conf > /etc/nginx/sites-available/dermo
@@ -70,6 +68,6 @@ if [ ! -f reports/scrape-full.json ]; then systemctl start --no-block dermo-scra
 
 sleep 2
 echo "api: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/meta)  site: $(curl -s -o /dev/null -w '%{http_code}' https://$DOMAIN/)"
-systemctl --no-pager --lines=0 status dermo-api dermo-bot | grep -E 'Active|●' || true
+systemctl --no-pager --lines=0 status dermo-api | grep -E 'Active|●' || true
 echo "== done: https://$DOMAIN   (admin: https://$DOMAIN/admin, token: grep ADMIN_TOKEN /opt/dermo/.env)"
 bash tools/push-report.sh

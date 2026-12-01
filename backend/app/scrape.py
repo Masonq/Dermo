@@ -107,12 +107,6 @@ def full(slugs: list[str] | None = None):
     report["finished"] = datetime.utcnow().isoformat()
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "scrape-full.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
-    try:
-        from .alerts import send_alerts
-        report["alerts"] = send_alerts()
-    except Exception as e:
-        report["alerts"] = repr(e)
-    (REPORTS / "scrape-full.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
     print(json.dumps({k: v for k, v in report.items()}, ensure_ascii=False)[:3000])
 
 
@@ -128,6 +122,3 @@ if __name__ == "__main__":
         full(sys.argv[2:] or None)
     elif cmd == "match":
         match_only()
-    elif cmd == "alerts":
-        from .alerts import send_alerts
-        print(send_alerts())

@@ -7,9 +7,9 @@ from fastapi.responses import RedirectResponse, PlainTextResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select, func, or_, and_, desc
 
-from .config import SITE_URL, BOT_USERNAME, ADMIN_TOKEN
+from .config import SITE_URL, ADMIN_TOKEN
 from .db import session, init_db
-from .models import Product, Offer, Store, PricePoint, Event, Alert
+from .models import Product, Offer, Store, PricePoint, Event
 from .normalize import fold, valid_ean, CATEGORIES
 
 app = FastAPI(title="Dermo API", docs_url=None, redoc_url=None)
@@ -57,7 +57,6 @@ def meta():
             "categories": [{"slug": c, "count": cats.get(c, 0)} for c in CATS if cats.get(c)],
             "total": total, "compared": multi, "offers": offers,
             "updated": updated.isoformat() + "Z" if updated else None,
-            "bot": BOT_USERNAME or None,
         }
 
 
@@ -154,8 +153,6 @@ def product(slug: str):
         return {
             **card(p), "ean": p.ean, "offers": [offer_row(o) for o in offs], "history": hist,
             "similar": [card(x) for x in similar], "sizes": [card(x) for x in sizes if x.size != p.size],
-            "bot": BOT_USERNAME or None,
-            "alert_link": f"https://t.me/{BOT_USERNAME}?start=a{p.id}" if BOT_USERNAME else None,
         }
 
 
@@ -363,8 +360,7 @@ def stats(x_admin: str | None = Header(None)):
         ev = s.execute(select(Event.kind, func.count()).where(Event.at >= since).group_by(Event.kind)).all()
         clicks = s.execute(select(Store.name, func.count()).join(Event, Event.store_id == Store.id)
                            .where(Event.kind == "click", Event.at >= since).group_by(Store.name)).all()
-        alerts = s.scalar(select(func.count()).select_from(Alert).where(Alert.active.is_(True)))
-        return {"week": dict(ev), "clicks_by_store": dict(clicks), "alerts": alerts}
+        return {"week": dict(ev), "clicks_by_store": dict(clicks)}
 
 
 # ---------------- SEO ----------------
