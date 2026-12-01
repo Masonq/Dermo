@@ -94,4 +94,13 @@ class Event(Base):
     at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 
+class PairSkip(Base):
+    """Two products the admin marked as different — never suggested again."""
+    __tablename__ = "pair_skips"
+    __table_args__ = (UniqueConstraint("a", "b"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    a: Mapped[int] = mapped_column(Integer)
+    b: Mapped[int] = mapped_column(Integer)
+
+
 Index("ix_offers_product_price", Offer.product_id, Offer.price)

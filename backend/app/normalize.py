@@ -210,6 +210,8 @@ def strip_shop(title: str) -> str:
     t = re.sub(r"\s*[|–]\s*(?:adonis|apoteka|online)[^|]*$", "", title or "", flags=re.I)
     t = re.sub(r"\s-\s*\d{3,}\s*$", "", t)
     t = re.sub(r"\s+\d{5,}\s*$", "", t)
+    # "Effaclar H krema 40ml 7797": a shop code right after the size
+    t = re.sub(r"(\d\s*(?:ml|g|gr|l|kom)\b)\s+\d{3,4}\s*$", r"\1", t, flags=re.I)
     return t.strip(" -|")
 
 

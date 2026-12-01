@@ -78,6 +78,13 @@ function Footer() {
   )
 }
 
+// the admin area has no shopper footer and tab bar
+function Chrome() {
+  const { pathname } = useLocation()
+  if (pathname.startsWith('/admin')) return null
+  return <><Footer /><TabBar /></>
+}
+
 export default function App() {
   useLang()
   return (
@@ -95,8 +102,7 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Routes>
       </main>
-      <Footer />
-      <TabBar />
+      <Chrome />
     </BrowserRouter>
   )
 }

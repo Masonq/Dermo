@@ -34,7 +34,13 @@ class DSU:
 
 
 def rebuild(s) -> dict:
+    from .normalize import make_key, parse_size, promo_info
     offers = s.scalars(select(Offer)).all()
+    # normalisation rules improve over time: recompute keys from the stored titles
+    for o in offers:
+        o.size = parse_size(o.title)[0]
+        o.promo, o.units = promo_info(o.title)
+        o.key = make_key(o.title, o.brand, o.size)[:300]
     dsu = DSU()
     by_ean = defaultdict(list)
     by_key = defaultdict(list)
@@ -108,9 +114,11 @@ import re as _re
 
 _NUMTOK = _re.compile(r"^(?:\d+[a-z]*|spf\d+|[a-z]\d+)$")
 # words that make a different product even when everything else matches
-_DISTINCT = {"refill", "promo", "set", "paket", "gratis", "poklon", "mini", "travel", "tonirana", "tinted",
-             "light", "medium", "dark", "nocna", "dnevna", "oci", "usne", "ruke", "telo", "bebe", "baby", "men", "muskarce", "zene",
-             "spray", "sprej", "gel", "krema", "serum", "fluid", "mleko", "balzam", "ulje", "pena", "sampon", "maska", "losion", "voda", "stik", "puder"}
+_VARIANT = {"refill", "promo", "set", "paket", "gratis", "poklon", "mini", "travel", "tonirana", "tonirani", "tinted",
+            "light", "medium", "dark", "nocna", "dnevna", "oci", "usne", "ruke", "telo", "bebe", "baby", "men", "muskarce", "zene"}
+# product types: missing in one title is fine, two different types are not
+_TYPE = {"spray", "sprej", "gel", "krema", "serum", "fluid", "mleko", "balzam", "ulje", "pena", "sampon", "maska", "losion",
+         "voda", "stik", "puder", "tonik", "piling", "emulzija"}
 
 
 def fuzzy_join(offers: list[Offer], dsu: DSU) -> int:
@@ -160,8 +168,11 @@ def fuzzy_join(offers: list[Offer], dsu: DSU) -> int:
                 na, nb = {x for x in ta if _NUMTOK.match(x)}, {x for x in tb if _NUMTOK.match(x)}
                 if na and nb and na != nb:
                     continue  # shade / spf / number differs
-                if (ta ^ tb) & _DISTINCT:
-                    continue  # one is a gel, the other a cream, etc.
+                if (ta ^ tb) & _VARIANT:
+                    continue  # refill vs full size, tinted vs clear, night vs day...
+                tya, tyb = ta & _TYPE, tb & _TYPE
+                if tya and tyb and not (tya & tyb):
+                    continue  # one is a gel, the other a cream
                 inter = ta & tb
                 if len(inter) < 2:
                     continue

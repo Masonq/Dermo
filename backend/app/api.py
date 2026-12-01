@@ -9,7 +9,9 @@ from sqlalchemy import select, func, or_, and_, desc
 
 from .config import SITE_URL, ADMIN_TOKEN
 from .db import session, init_db
-from .models import Product, Offer, Store, PricePoint, Event
+from .models import Product, Offer, Store, PricePoint, Event, PairSkip
+import json as _json
+from .config import REPORTS
 from .normalize import fold, valid_ean, CATEGORIES
 
 app = FastAPI(title="Dermo API", docs_url=None, redoc_url=None)
@@ -92,6 +94,8 @@ def search(q: str = "", brand: str = "", cat: str = "", sort: str = "popular",
         if sort == "spread":
             cond.append(Product.n_offers > 1)
         total = s.scalar(select(func.count()).select_from(Product).where(*cond))
+        if q.strip() and page == 1:
+            s.add(Event(kind="search" if total else "search0", ref=fold(q.strip())[:120]))
         rows = s.scalars(select(Product).where(*cond).order_by(*SORTS.get(sort, SORTS["popular"]), Product.id)
                          .offset((page - 1) * per).limit(per)).all()
         return {"total": total, "page": page, "items": [card(p) for p in rows]}
@@ -283,8 +287,8 @@ def _admin(token: str | None):
 
 @app.get("/api/admin/review")
 def review(x_admin: str | None = Header(None), brand: str = "", q: str = ""):
-    """Products sold by one shop whose name is close to another product of the same brand and size —
-    likely the same thing that the automatic matching did not join."""
+    """Products sold by different shops whose names are close and size is the same —
+    likely the same thing that automatic matching did not join."""
     _admin(x_admin)
     with session() as s:
         cond = [visible()]
@@ -293,6 +297,10 @@ def review(x_admin: str | None = Header(None), brand: str = "", q: str = ""):
         if q:
             cond += [Product.search.contains(w) for w in fold(q).split()]
         prods = s.scalars(select(Product).where(*cond)).all()
+        skips = {(x.a, x.b) for x in s.scalars(select(PairSkip)).all()}
+        stores_of = defaultdict(set)
+        for pid, sid in s.execute(select(Offer.product_id, Offer.store_id).where(Offer.product_id.is_not(None))).all():
+            stores_of[pid].add(sid)
         by = defaultdict(list)
         for p in prods:
             by[(p.brand, p.size)].append(p)
@@ -303,14 +311,20 @@ def review(x_admin: str | None = Header(None), brand: str = "", q: str = ""):
             for i, a in enumerate(ps):
                 ta = set(a.key.split("|")[1].split())
                 for c in ps[i + 1:]:
+                    if (min(a.id, c.id), max(a.id, c.id)) in skips or stores_of[a.id] & stores_of[c.id]:
+                        continue
                     tc = set(c.key.split("|")[1].split())
                     if not ta or not tc:
                         continue
                     j = len(ta & tc) / len(ta | tc)
-                    if j >= 0.6 and not (a.ean and c.ean and a.ean != c.ean):
-                        out.append({"score": round(j, 2), "a": card(a) | {"id": a.id}, "b": card(c) | {"id": c.id}})
+                    if j >= 0.5 and not (a.ean and c.ean and a.ean != c.ean):
+                        out.append({"score": round(j, 2), "a": _acard(a), "b": _acard(c)})
         out.sort(key=lambda x: -x["score"])
-        return {"pairs": out[:200]}
+        return {"total": len(out), "pairs": out[:60]}
+
+
+def _acard(p: Product) -> dict:
+    return card(p) | {"id": p.id, "titles": [f"{o.store.name}: {o.title}" for o in p.offers[:4]]}
 
 
 class MergeIn(BaseModel):
@@ -328,9 +342,21 @@ def merge(m: MergeIn, x_admin: str | None = Header(None)):
             raise HTTPException(404)
         for o in list(drop.offers):
             o.product_id, o.pinned = keep.id, True
+        for o in keep.offers:
+            o.pinned = True
         drop.n_offers, drop.min_price = 0, None
         s.flush()
         refresh_prices(s)
+        return {"ok": True}
+
+
+@app.post("/api/admin/skip")
+def skip(m: MergeIn, x_admin: str | None = Header(None)):
+    _admin(x_admin)
+    with session() as s:
+        a, b = sorted((m.keep, m.drop))
+        if not s.scalar(select(PairSkip).where(PairSkip.a == a, PairSkip.b == b)):
+            s.add(PairSkip(a=a, b=b))
         return {"ok": True}
 
 
@@ -352,15 +378,58 @@ def store_set(st: StoreIn, x_admin: str | None = Header(None)):
         return {"ok": True}
 
 
-@app.get("/api/admin/stats")
-def stats(x_admin: str | None = Header(None)):
+@app.get("/api/admin/overview")
+def overview(x_admin: str | None = Header(None)):
     _admin(x_admin)
     with session() as s:
-        since = datetime.utcnow() - timedelta(days=7)
-        ev = s.execute(select(Event.kind, func.count()).where(Event.at >= since).group_by(Event.kind)).all()
-        clicks = s.execute(select(Store.name, func.count()).join(Event, Event.store_id == Store.id)
-                           .where(Event.kind == "click", Event.at >= since).group_by(Store.name)).all()
-        return {"week": dict(ev), "clicks_by_store": dict(clicks)}
+        week = datetime.utcnow() - timedelta(days=7)
+        day = datetime.utcnow() - timedelta(days=1)
+
+        def count(kind, since):
+            return s.scalar(select(func.count()).select_from(Event).where(Event.kind == kind, Event.at >= since)) or 0
+
+        fresh = fresh_cut()
+        per_store = dict(s.execute(select(Offer.store_id, func.count()).where(Offer.last_seen >= fresh).group_by(Offer.store_id)).all())
+        sale_store = dict(s.execute(select(Offer.store_id, func.count()).where(Offer.last_seen >= fresh, Offer.old_price.is_not(None)).group_by(Offer.store_id)).all())
+        clicks = dict(s.execute(select(Event.store_id, func.count()).where(Event.kind == "click", Event.at >= week).group_by(Event.store_id)).all())
+        report = {}
+        try:
+            report = _json.loads((REPORTS / "scrape-full.json").read_text())
+        except (OSError, ValueError):
+            pass
+        stores = []
+        for st in s.scalars(select(Store).order_by(Store.name)).all():
+            r = report.get(st.slug) if isinstance(report.get(st.slug), dict) else {}
+            stores.append({
+                "slug": st.slug, "name": st.name, "url": st.url, "active": st.active,
+                "delivery": st.delivery_fee, "free_from": st.free_from,
+                "offers": per_store.get(st.id, 0), "on_sale": sale_store.get(st.id, 0),
+                "last_run": st.last_run.isoformat() + "Z" if st.last_run else None,
+                "ok": r.get("ok"), "error": r.get("error"), "seconds": r.get("sec"),
+                "clicks": clicks.get(st.id, 0),
+            })
+        top = s.execute(select(Event.ref, func.count()).where(Event.kind == "search", Event.at >= week)
+                        .group_by(Event.ref).order_by(desc(func.count())).limit(12)).all()
+        miss = s.execute(select(Event.ref, func.count()).where(Event.kind == "search0", Event.at >= week)
+                         .group_by(Event.ref).order_by(desc(func.count())).limit(12)).all()
+        top_click_ids = s.execute(select(Event.ref, func.count()).where(Event.kind == "click", Event.at >= week, Event.ref != "")
+                                  .group_by(Event.ref).order_by(desc(func.count())).limit(8)).all()
+        top_products = []
+        for ref, n in top_click_ids:
+            p = s.get(Product, int(ref)) if ref.isdigit() else None
+            if p:
+                top_products.append(card(p) | {"clicks": n})
+        return {
+            "products": s.scalar(select(func.count()).select_from(Product).where(visible())),
+            "compared": s.scalar(select(func.count()).select_from(Product).where(visible(), Product.n_offers > 1)),
+            "on_sale": s.scalar(select(func.count()).select_from(Product).where(visible(), Product.best_discount > 0)),
+            "offers": sum(per_store.values()),
+            "clicks_day": count("click", day), "clicks_week": count("click", week),
+            "searches_week": count("search", week) + count("search0", week), "scans_week": count("scan", week),
+            "stores": stores, "top_searches": [{"q": a, "n": b} for a, b in top],
+            "missed_searches": [{"q": a, "n": b} for a, b in miss], "top_products": top_products,
+            "crawl": {"started": report.get("started"), "finished": report.get("finished")},
+        }
 
 
 # ---------------- SEO ----------------
