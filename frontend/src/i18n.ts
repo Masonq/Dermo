@@ -17,7 +17,7 @@ const dict = {
   scanNotFound: { sr: 'Ovaj proizvod još nemamo. Probajte pretragu po nazivu.', ru: 'Этого товара пока нет. Попробуйте поиск по названию.', en: 'We do not have this product yet. Try searching by name.' },
   find: { sr: 'Pronađi', ru: 'Найти', en: 'Find' },
   products: { sr: 'proizvoda', ru: 'товаров', en: 'products' },
-  pharmacies: { sr: 'apoteka', ru: 'аптек', en: 'pharmacies' },
+  pharmacies: { sr: 'apoteka|apoteka|apoteke', ru: 'аптек|аптека|аптеки', en: 'pharmacies|pharmacy|pharmacies' },
   compared: { sr: 'upoređeno u 2+ apoteke', ru: 'сравнено в 2+ аптеках', en: 'compared in 2+ pharmacies' },
   updated: { sr: 'Cene ažurirane', ru: 'Цены обновлены', en: 'Prices updated' },
   deals: { sr: 'Akcije', ru: 'Акции', en: 'Deals' },
@@ -30,7 +30,7 @@ const dict = {
   all: { sr: 'Sve', ru: 'Все', en: 'All' },
   seeAll: { sr: 'Sve', ru: 'Все', en: 'See all' },
   from: { sr: 'od', ru: 'от', en: 'from' },
-  inStores: { sr: 'u {n} apoteka', ru: 'в {n} аптеках', en: 'in {n} pharmacies' },
+  inStores: { sr: 'u {n} apoteka|u {n} apoteci|u {n} apoteke', ru: 'в {n} аптеках', en: 'in {n} pharmacies' },
   inStore1: { sr: 'u 1 apoteci', ru: 'в 1 аптеке', en: 'in 1 pharmacy' },
   save: { sr: 'ušteda do', ru: 'экономия до', en: 'save up to' },
   sort: { sr: 'Sortiraj', ru: 'Сортировка', en: 'Sort' },
@@ -41,7 +41,7 @@ const dict = {
   sort_spread: { sr: 'Najveća razlika', ru: 'Самая большая разница', en: 'Biggest difference' },
   onlyMulti: { sr: 'U 2+ apoteke', ru: 'В 2+ аптеках', en: 'In 2+ pharmacies' },
   onlySale: { sr: 'Na akciji', ru: 'Со скидкой', en: 'On sale' },
-  results: { sr: 'rezultata', ru: 'результатов', en: 'results' },
+  results: { sr: 'rezultata|rezultat|rezultata', ru: 'результатов|результат|результата', en: 'results|result|results' },
   nothing: { sr: 'Ništa nije pronađeno', ru: 'Ничего не найдено', en: 'Nothing found' },
   nothingSub: { sr: 'Probajte kraći upit ili drugi brend.', ru: 'Попробуйте короче или другой бренд.', en: 'Try a shorter query or another brand.' },
   more: { sr: 'Prikaži još', ru: 'Показать ещё', en: 'Show more' },
@@ -99,6 +99,28 @@ const dict = {
   barcode: { sr: 'Bar-kod', ru: 'Штрихкод', en: 'Barcode' },
   checked: { sr: 'provereno', ru: 'проверено', en: 'checked' },
   diffBadge: { sr: 'razlika {x}', ru: 'разница {x}', en: '{x} difference' },
+  searching: { sr: 'Pretražujemo {n} apoteka…|Pretražujemo {n} apoteku…|Pretražujemo {n} apoteke…', ru: 'Ищем в {n} аптеках…|Ищем в {n} аптеке…|Ищем в {n} аптеках…', en: 'Searching {n} pharmacies…' },
+  searched: { sr: 'Pretraženo {n} apoteka|Pretražena {n} apoteka|Pretražene {n} apoteke', ru: 'Проверено {n} аптек|Проверена {n} аптека|Проверены {n} аптеки', en: '{n} pharmacies checked|{n} pharmacy checked|{n} pharmacies checked' },
+  tabCheap: { sr: 'Najjeftinije', ru: 'Самое дешёвое', en: 'Cheapest' },
+  tabDiscount: { sr: 'Najveći popust', ru: 'Самая большая скидка', en: 'Biggest discount' },
+  tabPopular: { sr: 'Najbolje poređeno', ru: 'Лучше всего сравнено', en: 'Best compared' },
+  filters: { sr: 'Filteri', ru: 'Фильтры', en: 'Filters' },
+  showN: { sr: 'Prikaži {n}', ru: 'Показать {n}', en: 'Show {n}' },
+  reset: { sr: 'Poništi', ru: 'Сбросить', en: 'Reset' },
+  price: { sr: 'Cena', ru: 'Цена', en: 'Price' },
+  priceTo: { sr: 'do {x}', ru: 'до {x}', en: 'up to {x}' },
+  priceFrom: { sr: 'od {x}', ru: 'от {x}', en: 'from {x}' },
+  toStore: { sr: 'U apoteku', ru: 'В аптеку', en: 'Go to store' },
+  dearer: { sr: 'skuplje', ru: 'дороже', en: 'more' },
+  buyFor: { sr: 'Kupi za {x}', ru: 'Купить за {x}', en: 'Buy for {x}' },
+  calendar: { sr: 'Kalendar cena', ru: 'Календарь цен', en: 'Price calendar' },
+  calendarSub: { sr: 'Najniža cena po danima, poslednjih 30 dana', ru: 'Лучшая цена по дням за 30 дней', en: 'Lowest price per day, last 30 days' },
+  youSave: { sr: 'Uštedećete', ru: 'Вы сэкономите', en: 'You save' },
+  vsExpensive: { sr: 'u odnosu na najskuplju apoteku', ru: 'по сравнению с самой дорогой аптекой', en: 'compared to the most expensive pharmacy' },
+  liveTitle: { sr: 'Upravo sada najjeftinije', ru: 'Прямо сейчас дешевле всего', en: 'Cheapest right now' },
+  heroFind: { sr: 'Pronađi', ru: 'Найти', en: 'Find' },
+  today: { sr: 'danas', ru: 'сегодня', en: 'today' },
+  orScan: { sr: 'ili skenirajte bar-kod u apoteci', ru: 'или отсканируйте штрихкод прямо в аптеке', en: 'or scan the barcode right in the pharmacy' },
 } as const
 
 export type Key = keyof typeof dict
@@ -126,8 +148,23 @@ export function setLang(l: Lang) {
 export function useLang(): Lang {
   return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f) }, () => lang)
 }
+// "many|one|few" forms: 5 apoteka / 1 apoteka / 3 apoteke (Serbian and Russian rules are the same)
+export function pform(n: number, forms: string): string {
+  const f = forms.split('|')
+  if (f.length < 3) return f[0]
+  const a = Math.abs(Math.round(n)) % 100, b = a % 10
+  if (a >= 11 && a <= 14) return f[0]
+  if (b === 1) return f[1]
+  if (b >= 2 && b <= 4) return f[2]
+  return f[0]
+}
+
 export function t(k: Key, vars?: Record<string, string | number>): string {
   let s: string = dict[k][lang] ?? dict[k].sr
+  if (s.includes('|')) {
+    const n = vars && typeof vars.n === 'number' ? vars.n : vars && 'n' in vars ? Number(String(vars.n).replace(/\D/g, '')) : 5
+    s = pform(n, s)
+  }
   if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace(`{${a}}`, String(b))
   return s
 }

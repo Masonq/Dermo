@@ -12,7 +12,7 @@ from .db import session, init_db
 from .models import Product, Offer, Store, PricePoint, Event, PairSkip
 import json as _json
 from .config import REPORTS
-from .normalize import fold, valid_ean, CATEGORIES
+from .normalize import fold, valid_ean, CATEGORIES, strip_shop
 
 app = FastAPI(title="Dermo API", docs_url=None, redoc_url=None)
 CATS = [c for c, _ in CATEGORIES] + ["korea", "ostalo"]
@@ -73,7 +73,8 @@ SORTS = {
 
 @app.get("/api/search")
 def search(q: str = "", brand: str = "", cat: str = "", sort: str = "popular",
-           multi: bool = False, sale: bool = False, page: int = Query(1, ge=1, le=200), per: int = Query(24, le=60)):
+           multi: bool = False, sale: bool = False, pmin: float | None = None, pmax: float | None = None,
+           page: int = Query(1, ge=1, le=200), per: int = Query(24, le=60)):
     with session() as s:
         cond = [visible()]
         words = [w for w in re.split(r"\s+", fold(q).strip()) if w]
@@ -83,10 +84,15 @@ def search(q: str = "", brand: str = "", cat: str = "", sort: str = "popular",
         else:
             for w in words[:8]:
                 cond.append(Product.search.contains(w))
-        if brand:
-            cond.append(Product.brand == brand)
+        brands = [b for b in brand.split("|") if b]
+        if brands:
+            cond.append(Product.brand.in_(brands))
         if cat:
             cond.append(Product.category == cat)
+        if pmin:
+            cond.append(Product.min_price >= pmin)
+        if pmax:
+            cond.append(Product.min_price <= pmax)
         if multi:
             cond.append(Product.n_offers > 1)
         if sale:
@@ -98,7 +104,20 @@ def search(q: str = "", brand: str = "", cat: str = "", sort: str = "popular",
             s.add(Event(kind="search" if total else "search0", ref=fold(q.strip())[:120]))
         rows = s.scalars(select(Product).where(*cond).order_by(*SORTS.get(sort, SORTS["popular"]), Product.id)
                          .offset((page - 1) * per).limit(per)).all()
-        return {"total": total, "page": page, "items": [card(p) for p in rows]}
+        out = {"total": total, "page": page, "items": [card(p) for p in rows]}
+        if page == 1 and total:
+            # the three "tabs" above results, like flight search: cheapest / biggest saving / best compared
+            def top(order, *extra):
+                p = s.scalar(select(Product).where(*cond, *extra).order_by(*order).limit(1))
+                return card(p) if p else None
+            out["best"] = {
+                "cheap": top([Product.min_price]),
+                "discount": top([desc(Product.best_discount)], Product.best_discount > 0),
+                "popular": top(SORTS["popular"]),
+            }
+            lo, hi = s.execute(select(func.min(Product.min_price), func.max(Product.min_price)).where(*cond)).one()
+            out["range"] = [lo, hi]
+        return out
 
 
 @app.get("/api/suggest")
@@ -122,7 +141,7 @@ def offer_row(o: Offer) -> dict:
         delivery = 0 if (st.free_from and o.price >= st.free_from) else st.delivery_fee
         total = o.price + delivery
     return {
-        "id": o.id, "store": st.name, "store_slug": st.slug, "title": o.title, "price": o.price,
+        "id": o.id, "store": st.name, "store_slug": st.slug, "title": strip_shop(o.title), "price": o.price,
         "old": o.old_price, "unit": round(unit, 2), "units": o.units, "promo": o.promo,
         "in_stock": o.in_stock, "delivery": delivery, "free_from": st.free_from, "total": round(total, 2),
         "discount": round(1 - o.price / o.old_price, 3) if o.old_price else 0,

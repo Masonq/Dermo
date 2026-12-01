@@ -46,9 +46,10 @@ export default function SearchBox({ big = false, initial = '' }: { big?: boolean
           placeholder={t('searchPh')} enterKeyHint="search" autoComplete="off" aria-label={t('search')}
         />
         {q && <button type="button" className="search-clear" onClick={() => { setQ(''); setSug(null) }} aria-label="clear"><IconX size={17} /></button>}
-        <button type="button" className="search-scan" onClick={() => setScan(true)} aria-label={t('scan')}>
-          <IconBarcode size={big ? 22 : 19} stroke={1.8} />{big && <span>{t('scan')}</span>}
+        <button type="button" className="search-scan" onClick={() => setScan(true)} aria-label={t('scan')} title={t('scan')}>
+          <IconBarcode size={big ? 22 : 19} stroke={1.8} />
         </button>
+        {big && <button type="submit" className="search-go">{t('heroFind')}</button>}
         {open && sug && (sug.items.length > 0 || sug.brands.length > 0) && (
           <div className="suggest">
             {sug.brands.map((b) => (

@@ -66,6 +66,8 @@ def save_items(slug: str, items, report: dict):
         batch = []
 
     for it in items:
+        if not it.price or it.price < 50:
+            continue  # free samples and gifts
         batch.append(it)
         n += 1
         if len(batch) >= 25:

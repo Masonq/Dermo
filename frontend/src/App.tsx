@@ -12,6 +12,23 @@ import Basket from './pages/Basket'
 
 const Admin = lazy(() => import('./pages/Admin'))
 
+function Routed() {
+  const loc = useLocation()
+  return (
+    <main className="page route-in" key={loc.pathname}>
+      <Routes location={loc}>
+        <Route path="/" element={<Home />} />
+        <Route path="/s" element={<Search />} />
+        <Route path="/p/:slug" element={<Product />} />
+        <Route path="/akcije" element={<Deals />} />
+        <Route path="/korpa" element={<Basket />} />
+        <Route path="/admin" element={<Suspense fallback={null}><Admin /></Suspense>} />
+        <Route path="*" element={<Home />} />
+      </Routes>
+    </main>
+  )
+}
+
 function ScrollTop() {
   const { pathname, search } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname, search])
@@ -91,17 +108,7 @@ export default function App() {
     <BrowserRouter>
       <ScrollTop />
       <Header />
-      <main className="page">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/s" element={<Search />} />
-          <Route path="/p/:slug" element={<Product />} />
-          <Route path="/akcije" element={<Deals />} />
-          <Route path="/korpa" element={<Basket />} />
-          <Route path="/admin" element={<Suspense fallback={null}><Admin /></Suspense>} />
-          <Route path="*" element={<Home />} />
-        </Routes>
-      </main>
+      <Routed />
       <Chrome />
     </BrowserRouter>
   )
