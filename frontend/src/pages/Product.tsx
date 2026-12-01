@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, rsd, rsdShort, type Item } from '../api'
+import Gallery from '../components/Gallery'
 import ProductCard, { FavButton, StoreTag } from '../components/ProductCard'
 import { sizeParams, useProfile } from '../state'
 
@@ -19,13 +20,11 @@ export default function Product() {
   const nav = useNavigate()
   const [it, setIt] = useState<Item | null>(null)
   const [err, setErr] = useState(false)
-  const [img, setImg] = useState(0)
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     setIt(null)
     setErr(false)
-    setImg(0)
     api.item(Number(id), sizeParams(profile)).then(setIt).catch(() => setErr(true))
   }, [id, profile])
 
@@ -55,7 +54,7 @@ export default function Product() {
     )
   if (!it) return <ProductSkeleton />
 
-  const imgs = [it.i, it.i2].filter(Boolean)
+  const imgs = it.imgs?.length ? it.imgs : [it.i, it.i2].filter(Boolean)
   const save = it.o ? it.o - it.p : 0
   const share = async () => {
     const url = location.href
@@ -86,23 +85,7 @@ export default function Product() {
       </div>
       {copied && <div className="toast">Link je kopiran</div>}
       <div className="pdp-grid">
-        <div className="gallery">
-          <div className="g-main">
-            {imgs.map((src, i) => (
-              <img key={src} src={src} alt={it.t} className={i === img ? 'on' : ''} />
-            ))}
-            {it.d > 0 && it.sale && <span className="badge big">−{it.d}%</span>}
-          </div>
-          {imgs.length > 1 && (
-            <div className="g-thumbs">
-              {imgs.map((src, i) => (
-                <button key={src} className={i === img ? 'on' : ''} onClick={() => setImg(i)} aria-label={`Slika ${i + 1}`}>
-                  <img src={src} alt="" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <Gallery imgs={imgs} alt={`${it.b} ${it.t}`} badge={it.d > 0 && it.sale ? `−${it.d}%` : undefined} />
 
         <div className="info">
           <div className="row1">

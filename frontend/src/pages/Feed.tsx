@@ -1,8 +1,10 @@
 import { IconAdjustmentsHorizontal, IconArrowsSort, IconRosetteDiscountCheck, IconSearch, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, type Card } from '../api'
 import { useMeta } from '../App'
+import CatRail from '../components/CatRail'
 import FilterSheet from '../components/FilterSheet'
 import ProductCard, { CardSkeleton } from '../components/ProductCard'
 import { profileLabel, setProfile, sizeParams, useProfile } from '../state'
@@ -31,7 +33,6 @@ export function useFeedQuery(shelf: string) {
 }
 
 export default function Feed({ shelf }: { shelf: string }) {
-  const meta = useMeta()
   const profile = useProfile()
   const [sp, setSp] = useSearchParams()
   const base = useFeedQuery(shelf)
@@ -183,25 +184,7 @@ export default function Feed({ shelf }: { shelf: string }) {
             </button>
           )}
         </label>
-        <div className="chips scroll">
-          <button className={'chip' + (cats.length === 0 ? ' on' : '')} onClick={() => upd('cat', '')}>
-            Sve
-          </button>
-          {meta?.cats
-            .filter((c) => c.n > 0)
-            .map((c) => {
-              const on = cats.includes(c.k)
-              return (
-                <button
-                  key={c.k}
-                  className={'chip' + (on ? ' on' : '')}
-                  onClick={() => upd('cat', (on ? cats.filter((x) => x !== c.k) : [...cats, c.k]).join(','))}
-                >
-                  {c.l}
-                </button>
-              )
-            })}
-        </div>
+        <CatRail base={base} selected={cats} onChange={(v) => upd('cat', v.join(','))} />
         <div className="toolbar">
           <button className={'tool' + (nFilters ? ' on' : '')} onClick={() => setSheet(true)}>
             <IconAdjustmentsHorizontal size={18} /> Filteri{nFilters > 0 && <span className="count">{nFilters}</span>}
@@ -257,7 +240,7 @@ export default function Feed({ shelf }: { shelf: string }) {
       <div ref={sentinel} className="sentinel" />
       {done && items.length > 0 && <p className="end">To je sve za sada. Nove cene stižu dva puta dnevno.</p>}
 
-      {sheet && <FilterSheet onClose={() => setSheet(false)} base={base} />}
+      {sheet && createPortal(<FilterSheet onClose={() => setSheet(false)} base={base} />, document.body)}
     </div>
   )
 }

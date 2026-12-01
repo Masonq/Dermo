@@ -111,6 +111,45 @@ def meta():
         }
 
 
+def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0, honest=0, q="",
+           letter="", shoe="", waist="", shelf=""):
+    stores = _stores(s)
+    by_slug = {x.slug: x.id for x in stores.values()}
+    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.category != ""]
+    if g in ("w", "m"):
+        w.append(Product.gender.in_([g, "u", ""]))
+    if cat:
+        w.append(Product.category.in_(cat.split(",")))
+    if store:
+        w.append(Product.store_id.in_([by_slug[x] for x in store.split(",") if x in by_slug]))
+    if brand:
+        w.append(func.lower(Product.brand).in_([b.lower() for b in brand.split(",")]))
+    if color:
+        w.append(Product.color.in_(color.split(",")))
+    if pmin:
+        w.append(Product.price >= pmin)
+    if pmax:
+        w.append(Product.price <= pmax)
+    if disc:
+        w.append(Product.discount >= disc)
+    if honest:
+        w.append(Product.honest != "fake")
+    if q.strip():
+        for word in q.strip().split()[:5]:
+            like = f"%{word}%"
+            w.append(or_(Product.title.ilike(like), Product.brand.ilike(like)))
+    sf = _size_filter(letter, shoe, waist)
+    if sf is not None:
+        w.append(sf)
+    mine = _my_tokens(letter, shoe, waist)
+    if shelf == "last":
+        if mine:
+            w.append(or_(*[Product.low_tokens.like(f"% {t} %") for t in mine]))
+        else:
+            w.append(Product.low_stock)
+    return w, mine, stores
+
+
 @app.get("/api/feed")
 def feed(
     g: str = "",
@@ -132,40 +171,7 @@ def feed(
     per: int = Query(24, ge=6, le=60),
 ):
     with session() as s:
-        stores = _stores(s)
-        by_slug = {x.slug: x.id for x in stores.values()}
-        w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.category != ""]
-        if g in ("w", "m"):
-            w.append(Product.gender.in_([g, "u", ""]))
-        if cat:
-            w.append(Product.category.in_(cat.split(",")))
-        if store:
-            w.append(Product.store_id.in_([by_slug[x] for x in store.split(",") if x in by_slug]))
-        if brand:
-            w.append(func.lower(Product.brand).in_([b.lower() for b in brand.split(",")]))
-        if color:
-            w.append(Product.color.in_(color.split(",")))
-        if pmin:
-            w.append(Product.price >= pmin)
-        if pmax:
-            w.append(Product.price <= pmax)
-        if disc:
-            w.append(Product.discount >= disc)
-        if honest:
-            w.append(Product.honest != "fake")
-        if q.strip():
-            for word in q.strip().split()[:5]:
-                like = f"%{word}%"
-                w.append(or_(Product.title.ilike(like), Product.brand.ilike(like)))
-        sf = _size_filter(letter, shoe, waist)
-        if sf is not None:
-            w.append(sf)
-        mine = _my_tokens(letter, shoe, waist)
-        if shelf == "last":
-            if mine:
-                w.append(or_(*[Product.low_tokens.like(f"% {t} %") for t in mine]))
-            else:
-                w.append(Product.low_stock)
+        w, mine, stores = _where(s, g, cat, store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf)
         order = {
             "top": [Product.discount.desc(), Product.id.desc()],
             "cheap": [Product.price.asc()],
@@ -175,6 +181,38 @@ def feed(
         total = s.scalar(select(func.count()).select_from(Product).where(*w)) or 0
         rows = s.scalars(select(Product).where(*w).order_by(*order).offset((page - 1) * per).limit(per)).all()
         return {"total": total, "page": page, "items": [_card(p, stores[p.store_id], mine) for p in rows]}
+
+
+@app.get("/api/cats")
+def cats(g: str = "", store: str = "", brand: str = "", color: str = "", pmin: int = 0, pmax: int = 0,
+         disc: int = 0, honest: int = 0, q: str = "", letter: str = "", shoe: str = "", waist: str = "", shelf: str = ""):
+    """Category tiles: how many items each category has for this visitor and a cover photo (its best deal)."""
+    with session() as s:
+        w, _, _ = _where(s, g, "", store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf)
+        counts = dict(s.execute(select(Product.category, func.count()).where(*w).group_by(Product.category)).all())
+        covers: dict[str, str] = {}
+        if engine_is_pg():
+            rows = s.execute(select(Product.category, Product.image).where(*w, Product.image != "")
+                             .distinct(Product.category).order_by(Product.category, Product.discount.desc(), Product.id)).all()
+            covers = {c: i for c, i in rows}
+        else:
+            for c in counts:
+                covers[c] = s.scalar(select(Product.image).where(*w, Product.category == c, Product.image != "")
+                                     .order_by(Product.discount.desc()).limit(1)) or ""
+        total = sum(counts.values())
+        best = s.scalar(select(Product.image).where(*w, Product.image != "").order_by(Product.discount.desc()).limit(1))
+        return {
+            "total": total,
+            "cover": best or "",
+            "cats": [{"k": k, "l": CATEGORY_LABELS[k], "n": counts[k], "i": covers.get(k, "")}
+                     for k in CATEGORY_LABELS if counts.get(k)],
+        }
+
+
+def engine_is_pg() -> bool:
+    from .db import engine
+
+    return engine.dialect.name == "postgresql"
 
 
 @app.get("/api/brands")
@@ -225,6 +263,7 @@ def item(pid: int, letter: str = "", shoe: str = "", waist: str = ""):
             "since": p.sale_since.isoformat() + "Z" if p.sale_since else None,
             "first": p.first_seen.isoformat() + "Z",
             "hist": [[d.isoformat(), round(v)] for d, v in hist[-90:]],
+            "imgs": _photos(p),
             "active": p.active,
             "sale": p.on_sale,
             "kind": "shoe" if p.category in SHOE_CATS else "none" if p.category in NO_SIZE_CATS else "jeans" if p.category == "farmerke" else "letter",
@@ -238,6 +277,13 @@ def item(pid: int, letter: str = "", shoe: str = "", waist: str = ""):
         stores = _stores(s)
         c["similar"] = [_card(x, stores[x.store_id], []) for x in sim]
         return c
+
+
+def _photos(p: Product) -> list[str]:
+    out = list(p.images or [])
+    if not out:
+        out = [x for x in (p.image, p.image2) if x]
+    return out[:12]
 
 
 @app.get("/go/{pid}")

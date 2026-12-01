@@ -124,6 +124,8 @@ def save(store: Store, items, stats: RunStats) -> int:
             p.url, p.title, p.brand = it.url[:500], it.title[:300], it.brand[:80]
             p.gender, p.category, p.color = it.gender or p.gender, cat, color_of(it.color, it.title)
             p.image, p.image2 = (it.image or p.image)[:500], (it.image2 or "")[:500]
+            if it.images:
+                p.images = it.images[:12]
             p.shop_low_30 = it.shop_low_30
             p.last_seen, p.active = now, True
             sizes = _sizes(it, cat, p.gender)

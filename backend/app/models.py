@@ -37,6 +37,7 @@ class Product(Base):
     color: Mapped[str] = mapped_column(String(60), default="")
     image: Mapped[str] = mapped_column(String(500), default="")
     image2: Mapped[str] = mapped_column(String(500), default="")
+    images: Mapped[list | None] = mapped_column(JSON, nullable=True)
     price: Mapped[float] = mapped_column(Float)
     old_price: Mapped[float | None] = mapped_column(Float, nullable=True)  # what the shop says it was
     discount: Mapped[int] = mapped_column(Integer, default=0, index=True)  # % off, 0 = not on sale

@@ -70,12 +70,13 @@ def zara(f: Fetcher, stats: RunStats, sizes_for: Callable[[Item], bool]) -> Iter
                     yield it
 
 
+def _zara_urls(c, width: int) -> list[str]:
+    return [x["url"].replace("{width}", str(width)) for x in (c.get("xmedia") or [])
+            if x.get("url") and x.get("type") == "image"]
+
+
 def _zara_img(c) -> tuple[str, str]:
-    urls = []
-    for x in (c.get("xmedia") or []):
-        u = x.get("url") or ""
-        if u and x.get("type") == "image":
-            urls.append(u.replace("{width}", "750"))
+    urls = _zara_urls(c, 750)
     return (urls[0] if urls else "", urls[1] if len(urls) > 1 else "")
 
 
@@ -106,6 +107,7 @@ def _zara_item(p, path, gender) -> Item | None:
         color=c.get("name") or "",
         image=img,
         image2=img2,
+        images=_zara_urls(c, 1500) or _zara_urls(p, 1500) or None,
     )
 
 
@@ -119,6 +121,9 @@ def _zara_sizes(f: Fetcher, it: Item) -> list | None:
     out = []
     for s in colors[0].get("sizes") or []:
         out.append((s.get("name") or "", _ZARA_Q.get(s.get("availability"), 0)))
+    imgs = _zara_urls(colors[0], 1500)
+    if imgs:
+        it.images = imgs
     return out
 
 
@@ -222,6 +227,13 @@ def _lpp_item(p, path, gender, brand) -> Item | None:
     co = (p.get("colorOptions") or [{}])[0]
     if isinstance(co.get("color"), dict):
         color = co["color"].get("label") or co["color"].get("name") or ""
+    gallery = []
+    for g in (p.get("gallery") or p.get("photos") or []):
+        sz = g.get("sizes") if isinstance(g, dict) else None
+        if isinstance(sz, dict) and g.get("type", "photo") == "photo":
+            u = sz.get("medium") or sz.get("original")
+            if u and u not in gallery:
+                gallery.append(u)
     hist = p.get("historyPrice") or 0
     return Item(
         ext_id=str(p.get("sku") or p.get("id")),
@@ -236,6 +248,7 @@ def _lpp_item(p, path, gender, brand) -> Item | None:
         image=img,
         image2=img2,
         sizes=sizes or None,
+        images=gallery or None,
         shop_low_30=float(hist) if hist else None,
     )
 
@@ -266,7 +279,9 @@ def nbshop(f: Fetcher, stats: RunStats, base: str, brand_name: str, sizes_for: C
                 seen.add(it.ext_id)
                 new += 1
                 if sizes_for(it):
-                    it.sizes = _nb_sizes(f, it.url)
+                    it.sizes, imgs = _nb_page(f, it.url, base)
+                    if imgs:
+                        it.images = imgs
                 yield it
             if not new or f'/page-{page_no + 1}"' not in page:
                 break
@@ -303,10 +318,22 @@ def _nb_item(block: str, gender: str, base: str) -> Item | None:
     )
 
 
-def _nb_sizes(f: Fetcher, url: str) -> list | None:
+def _nb_page(f: Fetcher, url: str, base: str) -> tuple[list | None, list]:
     page = f.get(url)
     if not page:
-        return None
+        return None, []
+    imgs = []
+    for u in re.findall(r'(/files/thumbs/files/images/slike-proizvoda/[^"\'\s]+/thumbs_900/[^"\'\s]+?\.(?:jpe?g|png|webp))', page):
+        u = base + u
+        if u not in imgs:
+            imgs.append(u)
+    if imgs:  # the page also shows other colours: keep this product's folder only
+        folder = imgs[0].rsplit("/thumbs_900/", 1)[0]
+        imgs = [u for u in imgs if u.startswith(folder + "/")]
+    return _nb_sizes(page), imgs[:10]
+
+
+def _nb_sizes(page: str) -> list | None:
     out = []
     seen = set()
     for m in re.finditer(r'<li\b((?:[^>"]|"[^"]*")*data-productsize-(?:[^>"]|"[^"]*")*)>(.*?)</li>', page, re.S):

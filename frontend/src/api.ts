@@ -36,6 +36,7 @@ export type Item = Card & {
   since: string | null
   first: string
   hist: [string, number][]
+  imgs: string[]
   kind: 'shoe' | 'letter' | 'jeans' | 'none'
   sizes: { l: string; t: string[]; q: number }[]
   known: boolean
@@ -51,6 +52,7 @@ async function get<T>(url: string): Promise<T> {
 export const api = {
   meta: () => get<Meta>('/api/meta'),
   feed: (q: URLSearchParams) => get<{ total: number; page: number; items: Card[] }>('/api/feed?' + q.toString()),
+  cats: (q: URLSearchParams) => get<{ total: number; cover: string; cats: { k: string; l: string; n: number; i: string }[] }>('/api/cats?' + q.toString()),
   brands: (g: string) => get<{ b: string; n: number }[]>('/api/brands?g=' + g),
   items: (ids: number[], size: URLSearchParams) => get<Card[]>(`/api/items?ids=${ids.join(',')}&${size}`),
   item: (id: number, size: URLSearchParams) => get<Item>(`/api/item/${id}?${size}`),

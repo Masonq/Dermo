@@ -24,6 +24,7 @@ class Item:
     color: str = ""
     image: str = ""
     image2: str = ""
+    images: list | None = None  # all photos, large
     # raw sizes: [(label, q)] q: 0 sold out, 1 last pieces, 2 available; None = unknown
     sizes: list | None = None
     shop_low_30: float | None = None
