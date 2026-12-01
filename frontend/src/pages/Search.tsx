@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { IconAdjustmentsHorizontal, IconX, IconCheck } from '@tabler/icons-react'
 import { get, qs, type Card } from '../api'
@@ -35,11 +35,15 @@ export default function Search() {
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [sheet, setSheet] = useState(false)
-  const showProgress = useMinDuration(loading, 1000)
+  // a new query gets the full search stage; filter tweaks a short one
+  const lastQ = useRef<string | null>(null)
+  const stageMs = lastQ.current === q ? 650 : 1700
+  const showProgress = useMinDuration(loading, stageMs)
+  useEffect(() => { if (!loading) lastQ.current = q }, [loading, q])
 
   const key = qs({ q, brand: brands.join('|'), cat, sort, multi, sale, pmin, pmax })
   useEffect(() => {
-    setPage(1); setLoading(true)
+    setPage(1); setLoading(true); setRes(null)
     get<Res>(`/api/search${key}`)
       .then((r) => { setRes(r); setItems(r.items) })
       .catch(() => { setRes({ total: 0, items: [] }); setItems([]) })
@@ -104,9 +108,9 @@ export default function Search() {
   return (
     <div className="search-page">
       <div className="search-top"><SearchBox initial={q} /></div>
-      <SearchProgress stores={stores} active={showProgress} />
+      <SearchProgress stores={stores} active={showProgress} q={q} found={res ? res.total : null} ms={stageMs} />
 
-      {best && res && res.total > 0 && (
+      {!showProgress && best && res && res.total > 0 && (
         <div className="btabs" role="tablist">
           {([
             ['cheap', 'tabCheap', best.cheap, best.cheap ? rsd(best.cheap.min) : ''],
@@ -131,19 +135,19 @@ export default function Search() {
             </button>
             {brands.map((b) => <button key={b} className="chip on" onClick={() => toggleBrand(b)}>{b} <IconX size={14} /></button>)}
             {cat && <button className="chip on" onClick={() => set({ cat: '' })}>{t(('cat_' + cat) as Key)} <IconX size={14} /></button>}
-            {res && <span className="count muted">{num(res.total)} {t('results', { n: res.total })}</span>}
+            {res && !showProgress && <span className="count muted">{num(res.total)} {t('results', { n: res.total })}</span>}
             <label className="sort">
               <select value={sort} onChange={(e) => set({ sort: e.target.value === 'popular' ? '' : e.target.value })} aria-label={t('sort')}>
                 {SORTS.map((s) => <option key={s} value={s}>{t(('sort_' + s) as Key)}</option>)}
               </select>
             </label>
           </div>
-          {loading && items.length === 0 && <div className="grid">{Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard sk-card"><div className="sk" /><div className="sk l" /><div className="sk s" /></div>)}</div>}
-          {res && res.total === 0 && !loading && (
+          {showProgress && <div className="grid">{Array.from({ length: 8 }, (_, i) => <div key={i} className="pcard sk-card"><div className="sk" /><div className="sk l" /><div className="sk s" /></div>)}</div>}
+          {res && res.total === 0 && !showProgress && (
             <div className="empty"><h3>{t('nothing')}</h3><p className="muted">{t('nothingSub')}</p>{nFilters > 0 && <button className="btn" onClick={() => setSp(q ? { q } : {}, { replace: true })}>{t('reset')}</button>}</div>
           )}
-          <div className={loading ? 'fade-busy' : ''}><Grid items={items} /></div>
-          {res && items.length < res.total && (
+          {!showProgress && <div className="reveal"><Grid items={items} /></div>}
+          {!showProgress && res && items.length < res.total && (
             <div className="center pad"><button className="btn" onClick={loadMore}>{t('more')}</button></div>
           )}
         </div>

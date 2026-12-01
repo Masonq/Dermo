@@ -544,18 +544,8 @@ body { overflow-x: hidden; }
 .smark.lit { background: var(--c); color: #fff; }
 .smark.logo, .smark.logo.lit { background: #fff; box-shadow: inset 0 0 0 1px var(--line); padding: 5%; overflow: hidden; }
 .smark.logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.sprog .smark.logo:not(.lit) img { filter: grayscale(1); opacity: .45; transition: filter .25s, opacity .25s; }
 
 /* "searching N pharmacies" */
-.sprog { margin: 14px 0 4px; background: var(--card); border: 1px solid var(--line-2); border-radius: 16px; padding: 10px 14px 0; overflow: hidden; transition: opacity .4s; }
-.sprog-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; }
-.sprog-txt { font-weight: 650; font-size: 14px; }
-.sprog-marks { display: flex; gap: 4px; flex-wrap: wrap; }
-.sprog .smark.lit { transform: scale(1.08); }
-.sprog.done .smark.lit { transform: none; }
-.sprog-bar { height: 3px; margin: 0 -14px; background: var(--line-2); }
-.sprog-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #57a2ff); transition: width .3s ease; }
-.sprog.done .sprog-bar i { background: var(--good); }
 
 /* three "best" tabs */
 .btabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--card); border: 1px solid var(--line-2); border-radius: 18px; overflow: hidden; margin: 14px 0 6px; box-shadow: var(--shadow); }
@@ -674,7 +664,6 @@ body { overflow-x: hidden; }
   .btab-l { font-size: 11px; line-height: 1.2; }
   .count { display: none; }
   .cal-bars { height: 120px; gap: 2px; }
-  .sprog-marks .smark { width: 20px !important; height: 20px !important; font-size: 8px !important; }
 }
 /* images always stay inside their square */
 .pcard-img img { position: absolute; inset: 14px; width: calc(100% - 28px); height: calc(100% - 28px); object-fit: contain; }
@@ -771,3 +760,44 @@ body { overflow-x: hidden; }
   .bcheckout { width: 100%; justify-content: center; }
 }
 .near-row .near-ic { width: 36px; height: 36px; border-radius: 30%; }
+
+/* search stage (Aviasales-like) */
+.sstage { margin: 14px 0 6px; padding: 20px 22px 18px; border-radius: 22px; background: linear-gradient(135deg, #0c6cf2, #2f8bff 60%, #5aa6ff); color: #fff; box-shadow: 0 18px 40px -18px rgba(12, 108, 242, .6); position: relative; overflow: hidden; animation: stage-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.sstage::after { content: ''; position: absolute; inset: 0; background: radial-gradient(600px 160px at 10% -20%, rgba(255,255,255,.25), transparent 60%); pointer-events: none; }
+.sstage-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.sstage h2 { margin: 0; font-size: 22px; letter-spacing: -0.02em; color: #fff; overflow-wrap: anywhere; }
+.sstage-now { margin: 4px 0 0; font-size: 14px; opacity: .9; animation: now-in .25s ease both; min-height: 1.3em; }
+.sstage-count { display: grid; justify-items: end; line-height: 1; flex: none; }
+.sstage-count b { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.sstage-count small { font-size: 13px; opacity: .85; margin-top: 4px; }
+.sstage-bar { height: 8px; margin: 16px 0 16px; border-radius: 8px; background: rgba(255,255,255,.25); overflow: hidden; }
+.sstage-bar i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #ffb36b, #ff6a00, #ffb36b); background-size: 200% 100%; animation: bar-shine 1s linear infinite; transition: width .18s ease-out; box-shadow: 0 0 14px rgba(255, 140, 40, .8); }
+.sstage-shops { display: flex; flex-wrap: wrap; gap: 8px; }
+.sshop { position: relative; border-radius: 30%; transition: transform .25s cubic-bezier(.2,.8,.2,1), opacity .25s, filter .25s; opacity: .45; filter: saturate(.2); }
+.sshop .smark { box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.sshop.now { opacity: 1; filter: none; transform: scale(1.18); }
+.sshop.now .smark { box-shadow: 0 0 0 3px #fff, 0 0 18px 4px rgba(255,255,255,.55); animation: shop-pulse .6s ease-in-out infinite alternate; }
+.sshop.ok { opacity: 1; filter: none; }
+.sshop em { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; background: #12a150; color: #fff; display: grid; place-items: center; box-shadow: 0 0 0 2px #fff; animation: pop .3s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes bar-shine { to { background-position: -200% 0; } }
+@keyframes shop-pulse { to { box-shadow: 0 0 0 3px #fff, 0 0 26px 8px rgba(255,255,255,.7); } }
+@keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+@keyframes now-in { from { opacity: 0; transform: translateY(4px); } to { opacity: .9; transform: none; } }
+@keyframes stage-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+.sprog.done { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; padding: 10px 14px; background: var(--card); border-radius: 16px; box-shadow: var(--shadow); animation: stage-in .35s cubic-bezier(.2,.8,.2,1) both; }
+.sprog-ok { width: 24px; height: 24px; border-radius: 50%; background: #e6f6ec; color: var(--good); display: grid; place-items: center; flex: none; animation: pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+.sprog-txt { font-weight: 650; font-size: 14px; }
+.sprog-found { margin-left: auto; font-size: 14px; color: var(--muted); }
+.sprog-found b { color: var(--ink); }
+.reveal .pcard { animation: card-in .5s calc(var(--i, 0) * .05s) cubic-bezier(.2,.8,.2,1) both; }
+@keyframes card-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+.sk-card .sk { background: linear-gradient(90deg, #eef2f8 25%, #f8faff 50%, #eef2f8 75%); background-size: 200% 100%; animation: sk 1.1s linear infinite; }
+@media (max-width: 860px) {
+  .sstage { padding: 16px 16px 14px; border-radius: 18px; }
+  .sstage h2 { font-size: 18px; }
+  .sstage-count b { font-size: 24px; }
+  .sstage-shops { gap: 6px; }
+  .sshop .smark { width: 30px !important; height: 30px !important; font-size: 11px !important; }
+  .sshop em { width: 15px; height: 15px; right: -3px; bottom: -3px; }
+}
+@media (prefers-reduced-motion: reduce) { .sstage-bar i, .sshop.now .smark { animation: none; } }
