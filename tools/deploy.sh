@@ -31,6 +31,7 @@ ENV
   chmod 600 .env
   echo "created .env"
 fi
+grep -q '^ADMIN_TOKEN=' .env || { echo "ADMIN_TOKEN=$(openssl rand -hex 12)" >> .env; echo "added ADMIN_TOKEN"; }
 sudo -u postgres psql -tAc "select 1 from pg_database where datname='ulov'" | grep -q 1 || \
   sudo -u postgres createdb -O ulov ulov
 
@@ -70,4 +71,5 @@ sleep 2
 echo "api: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/meta)  site: $(curl -s -o /dev/null -w '%{http_code}' https://$DOMAIN/)"
 systemctl --no-pager --lines=0 status ulov-api | grep -E 'Active|●' || true
 echo "== done: https://$DOMAIN"
+echo "== admin: https://$DOMAIN/admin   lozinka: $(grep '^ADMIN_TOKEN=' .env | cut -d= -f2)"
 bash tools/push-report.sh
