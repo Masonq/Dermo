@@ -26,6 +26,11 @@ def ensure_stores():
                 s.add(st)
             else:
                 st.name, st.url = site.name, site.url
+                # fill delivery terms from the shop's published rules unless the admin already set them
+                if st.delivery_fee is None:
+                    st.delivery_fee = site.delivery_fee
+                if st.free_from is None:
+                    st.free_from = site.free_from
 
 
 def save_items(slug: str, items, report: dict):
@@ -122,6 +127,11 @@ def full(slugs: list[str] | None = None):
     with session() as s:
         report["match"] = rebuild(s)
     try:
+        from .branches import load as load_branches
+        report["branches"] = load_branches()
+    except Exception as e:  # map data is optional
+        report["branches"] = repr(e)[:200]
+    try:
         from .logos import run as fetch_logos
         report["logos"] = fetch_logos()
     except Exception as e:  # logos are cosmetic, never fail the crawl
@@ -142,6 +152,9 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "full"
     if cmd == "full":
         full(sys.argv[2:] or None)
+    elif cmd == "branches":
+        from .branches import load as load_branches
+        print(load_branches(force=True))
     elif cmd == "logos":
         from .logos import run as fetch_logos
         print(fetch_logos())

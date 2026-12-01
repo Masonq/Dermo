@@ -9,14 +9,16 @@ import { CardRow } from '../components/ProductCard'
 import { since } from './Home'
 import { BRAND } from '../brand'
 import { CountUp, StoreMark } from '../fx'
+import NearPanel from '../components/NearPanel'
 
 function Offer({ o, best, base, i }: { o: OfferRow; best: boolean; base: number | null; i: number }) {
   const t = useT()
   const diff = base != null && o.in_stock && !best ? o.unit - base : 0
   const meta: string[] = []
   if (o.delivery === 0) meta.push(t('freeDelivery'))
-  else if (o.delivery != null && o.delivery > 0) meta.push(`+${rsd(o.delivery)}`)
+  else if (o.delivery != null && o.delivery > 0) meta.push(`${t('delivery')} ${rsd(o.delivery)}` + (o.free_from ? ` · ${t('freeFrom', { x: rsd(o.free_from) })}` : ''))
   else if (o.free_from != null) meta.push(t('freeFrom', { x: rsd(o.free_from) }))
+  const extra = [...(o.pay || []).map((x) => t(x === 'cod' ? 'payCod' : 'payCard')), ...(o.pickup ? [t('pickup')] : [])]
   return (
     <a className={'offer' + (best ? ' top1' : '') + (o.in_stock ? '' : ' oos')} href={o.go} target="_blank" rel="noopener nofollow" style={{ ['--i' as string]: i }}>
       <StoreMark slug={o.store_slug} name={o.store} size={40} />
@@ -29,6 +31,7 @@ function Offer({ o, best, base, i }: { o: OfferRow; best: boolean; base: number 
         </div>
         <div className="offer-meta">
           {!o.in_stock ? <span className="offer-del oos-t">{t('outOfStock')}</span> : meta.length > 0 && <span className={'offer-del' + (o.delivery === 0 ? ' ok' : '')}><IconTruckDelivery size={14} /> {meta[0]}</span>}
+          {extra.length > 0 && <span className="offer-pay">{extra.join(' · ')}</span>}
           <span className="offer-title">{o.title}</span>
         </div>
       </div>
@@ -156,6 +159,12 @@ export default function Product() {
           {p.offers.map((o, i) => <Offer key={o.id} o={o} best={i === 0 && o.in_stock} base={best && best.in_stock ? best.unit : null} i={i} />)}
         </div>
       </section>
+
+      {p.offers.length > 0 && (
+        <section className="block">
+          <NearPanel stores={[...new Map(p.offers.map((o) => [o.store_slug, { slug: o.store_slug, name: o.store }])).values()]} />
+        </section>
+      )}
 
       {p.history.length > 1 && <section className="block"><Calendar data={p.history} /></section>}
 

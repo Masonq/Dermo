@@ -6,13 +6,14 @@ export type OfferRow = {
   id: number; store: string; store_slug: string; title: string; price: number; old: number | null
   unit: number; units: number; promo: string; in_stock: boolean; delivery: number | null; free_from: number | null
   total: number; discount: number; seen: string; go: string
-}
+} & Terms
+export type Terms = { pay: string[]; pickup: boolean; cart: boolean }
 export type ProductFull = Card & {
   ean: string | null; offers: OfferRow[]; history: { d: string; p: number }[]
   similar: Card[]; sizes: Card[]
 }
 export type Meta = {
-  stores: { slug: string; name: string; url: string; delivery: number | null; free_from: number | null; items: number }[]
+  stores: ({ slug: string; name: string; url: string; delivery: number | null; free_from: number | null; items: number } & Terms)[]
   brands: { name: string; count: number }[]
   categories: { slug: string; count: number; image?: string }[]
   total: number; compared: number; offers: number; updated: string | null
@@ -20,9 +21,12 @@ export type Meta = {
 export type BasketLine = { slug: string; offer: number; price: number; qty: number; cost: number; go: string }
 export type BasketRes = {
   items: (Card & { qty: number })[]
-  single: { store: string; store_slug: string; subtotal: number; delivery: number | null; total: number; missing: string[]; lines: BasketLine[] }[]
-  split: { total: number; groups: { store: string; store_slug: string; subtotal: number; delivery: number | null; lines: BasketLine[] }[] } | null
+  single: ({ store: string; store_slug: string; subtotal: number; delivery: number | null; total: number; missing: string[]; lines: BasketLine[]; free_from: number | null; checkout: string | null } & Terms)[]
+  split: { total: number; groups: ({ store: string; store_slug: string; subtotal: number; delivery: number | null; lines: BasketLine[]; checkout: string | null } & Terms)[] } | null
 }
+
+export type Branch = { name: string; addr: string; city: string; hours: string; store_slug: string | null; kind: string; lat: number; lon: number; km: number }
+export type NearRes = { stores: Record<string, Branch>; any: Branch[]; outside?: boolean }
 
 const cache = new Map<string, unknown>()
 

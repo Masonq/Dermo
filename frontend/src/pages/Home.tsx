@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { IconArrowRight, IconBarcode, IconListDetails, IconShoppingCartCheck, IconBolt } from '@tabler/icons-react'
+import { IconMapPin, IconArrowRight, IconBarcode, IconListDetails, IconShoppingCartCheck, IconBolt } from '@tabler/icons-react'
 import { get, type Card, type Meta } from '../api'
 import { num, useT, type Key } from '../i18n'
 import SearchBox from '../components/SearchBox'
@@ -83,6 +83,12 @@ export default function Home() {
           ))}
         </div>
       )}
+
+      <Link to="/apoteke" className="near-card">
+        <span className="near-ic big"><IconMapPin size={26} /></span>
+        <span><b>{t('nearMe')}</b><small>{t('nearHomeSub')}</small></span>
+        <IconArrowRight size={20} />
+      </Link>
 
       {d && d.spread.length > 0 && (
         <section className="block">

@@ -9,6 +9,7 @@ import Search from './pages/Search'
 import Product from './pages/Product'
 import Deals from './pages/Deals'
 import Basket from './pages/Basket'
+import Near from './pages/Near'
 
 const Admin = lazy(() => import('./pages/Admin'))
 
@@ -22,6 +23,7 @@ function Routed() {
         <Route path="/p/:slug" element={<Product />} />
         <Route path="/akcije" element={<Deals />} />
         <Route path="/korpa" element={<Basket />} />
+        <Route path="/apoteke" element={<Near />} />
         <Route path="/admin" element={<Suspense fallback={null}><Admin /></Suspense>} />
         <Route path="*" element={<Home />} />
       </Routes>

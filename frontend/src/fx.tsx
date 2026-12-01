@@ -68,3 +68,31 @@ export function useMinDuration(active: boolean, ms = 900) {
   }, [active, ms])
   return show
 }
+
+// browser location, remembered for this tab so the user is asked once
+export type Pos = { lat: number; lon: number }
+type GeoState = 'idle' | 'busy' | 'ok' | 'denied'
+export function useGeo() {
+  const [pos, setPos] = useState<Pos | null>(() => {
+    try { const v = sessionStorage.getItem('geo'); return v ? JSON.parse(v) : null } catch { return null }
+  })
+  const [state, setState] = useState<GeoState>(pos ? 'ok' : 'idle')
+  const ask = () => {
+    if (!navigator.geolocation) { setState('denied'); return }
+    setState('busy')
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const v = { lat: p.coords.latitude, lon: p.coords.longitude }
+        try { sessionStorage.setItem('geo', JSON.stringify(v)) } catch { /* private mode */ }
+        setPos(v); setState('ok')
+      },
+      () => setState('denied'),
+      { enableHighAccuracy: false, timeout: 12000, maximumAge: 300000 },
+    )
+  }
+  return { pos, state, ask }
+}
+
+export function routeUrl(lat: number, lon: number) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`
+}

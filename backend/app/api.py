@@ -9,9 +9,10 @@ from sqlalchemy import select, func, or_, and_, desc
 
 from .config import SITE_URL, ADMIN_TOKEN
 from .db import session, init_db
-from .models import Product, Offer, Store, PricePoint, Event, PairSkip
+from .models import Product, Offer, Store, PricePoint, Event, PairSkip, Branch
 import json as _json
 from .config import REPORTS, LOGOS
+from .scrapers.sites import BY_SLUG
 from .normalize import fold, valid_ean, CATEGORIES, strip_shop
 
 app = FastAPI(title="Dermo API", docs_url=None, redoc_url=None)
@@ -55,7 +56,7 @@ def meta():
         updated = s.scalar(select(func.max(Store.last_run)))
         return {
             "stores": [{"slug": x.slug, "name": x.name, "url": x.url, "delivery": x.delivery_fee,
-                        "free_from": x.free_from, "items": x.last_ok} for x in stores if x.last_ok],
+                        "free_from": x.free_from, "items": x.last_ok, **store_terms(x)} for x in stores if x.last_ok],
             "brands": [{"name": b, "count": c} for b, c in brands],
             "categories": [{"slug": c, "count": cats.get(c, 0)} for c in CATS if cats.get(c)],
             "total": total, "compared": multi, "offers": offers,
@@ -146,7 +147,7 @@ def offer_row(o: Offer) -> dict:
         "old": o.old_price, "unit": round(unit, 2), "units": o.units, "promo": o.promo,
         "in_stock": o.in_stock, "delivery": delivery, "free_from": st.free_from, "total": round(total, 2),
         "discount": round(1 - o.price / o.old_price, 3) if o.old_price else 0,
-        "seen": o.last_seen.isoformat() + "Z", "go": f"/api/go/{o.id}",
+        "seen": o.last_seen.isoformat() + "Z", "go": f"/api/go/{o.id}", **store_terms(st),
     }
 
 
@@ -262,8 +263,11 @@ def basket(b: BasketIn):
             if not lines:
                 continue
             d = delivery(st, sub)
+            ho = _handover(st, [(table[p.id][sid], qty) for p, qty in want if sid in table[p.id]])
             single.append({"store": st.name, "store_slug": st.slug, "subtotal": round(sub, 2), "delivery": d,
-                           "total": round(sub + (d or 0), 2), "missing": missing, "lines": lines})
+                           "total": round(sub + (d or 0), 2), "missing": missing, "lines": lines,
+                           "free_from": st.free_from, **store_terms(st),
+                           "checkout": ("/api/checkout?items=" + ",".join(f"{l['offer']}:{l['qty']}" for l in lines)) if ho else None})
         single.sort(key=lambda x: (len(x["missing"]), x["total"]))
         # split: every item from its cheapest shop
         per_store = defaultdict(list)
@@ -279,7 +283,10 @@ def basket(b: BasketIn):
             sub = sum(l["cost"] for l in lines)
             d = delivery(st, sub)
             split_total += sub + (d or 0)
-            split_groups.append({"store": st.name, "store_slug": st.slug, "subtotal": round(sub, 2), "delivery": d, "lines": lines})
+            ho = _handover(st, [(s.get(Offer, l["offer"]), l["qty"]) for l in lines])
+            split_groups.append({"store": st.name, "store_slug": st.slug, "subtotal": round(sub, 2), "delivery": d, "lines": lines,
+                                 **store_terms(st),
+                                 "checkout": ("/api/checkout?items=" + ",".join(f"{l['offer']}:{l['qty']}" for l in lines)) if ho else None})
         return {
             "items": [card(p) | {"qty": q} for p, q in want],
             "single": single[:8],
@@ -304,6 +311,82 @@ def go(offer_id: int):
         s.add(Event(kind="click", ref=str(o.product_id or ""), store_id=o.store_id))
         sep = "&" if "?" in o.url else "?"
         return RedirectResponse(f"{o.url}{sep}utm_source=dermo&utm_medium=compare", status_code=302)
+
+
+def _handover(st: Store, lines: list[tuple[Offer, int]]) -> str | None:
+    """URL that opens the shop with these products already in its cart, when the shop allows it."""
+    site = BY_SLUG.get(st.slug)
+    if not site or not site.cart or not lines or any(not o.ref for o, _ in lines):
+        return None
+    if site.cart == "shopify":
+        return f"{site.url}/cart/" + ",".join(f"{o.ref}:{q}" for o, q in lines)
+    if site.cart == "woo" and len(lines) == 1:  # WooCommerce adds one product per link
+        o, q = lines[0]
+        return f"{site.url}/?add-to-cart={o.ref}&quantity={q}"
+    return None
+
+
+@app.get("/api/checkout")
+def checkout(items: str):
+    """items = 'offerId:qty,offerId:qty' from one shop -> redirect to that shop's filled cart."""
+    with session() as s:
+        lines = []
+        for part in items.split(",")[:30]:
+            oid, _, q = part.partition(":")
+            o = s.get(Offer, int(oid)) if oid.isdigit() else None
+            if o:
+                lines.append((o, max(1, min(int(q) if q.isdigit() else 1, 20))))
+        if not lines or len({o.store_id for o, _ in lines}) != 1:
+            raise HTTPException(400)
+        st = lines[0][0].store
+        url = _handover(st, lines)
+        if not url:
+            raise HTTPException(404)
+        s.add(Event(kind="cart", ref=str(len(lines)), store_id=st.id))
+        sep = "&" if "?" in url else "?"
+        return RedirectResponse(f"{url}{sep}utm_source=dermo&utm_medium=basket", status_code=302)
+
+
+def _km(lat1, lon1, lat2, lon2) -> float:
+    from math import radians, sin, cos, asin, sqrt
+    a = sin(radians(lat2 - lat1) / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(radians(lon2 - lon1) / 2) ** 2
+    return 6371 * 2 * asin(sqrt(a))
+
+
+def _branch(b: Branch, lat: float, lon: float) -> dict:
+    return {"name": b.name, "addr": b.addr, "city": b.city, "hours": b.hours, "store_slug": b.store_slug,
+            "kind": b.kind, "lat": b.lat, "lon": b.lon, "km": round(_km(lat, lon, b.lat, b.lon), 2)}
+
+
+@app.get("/api/near")
+def near(lat: float, lon: float, stores: str = "", limit: int = Query(12, le=40)):
+    """Nearest branch of each requested shop + the nearest pharmacies of any chain (OpenStreetMap)."""
+    if not (40 < lat < 48 and 17 < lon < 24):
+        return {"stores": {}, "any": [], "outside": True}
+    with session() as s:
+        out = {}
+        for slug in [x for x in stores.split(",") if x][:30]:
+            best = None
+            for b in s.scalars(select(Branch).where(Branch.store_slug == slug)).all():
+                d = _km(lat, lon, b.lat, b.lon)
+                if best is None or d < best[0]:
+                    best = (d, b)
+            if best:
+                out[slug] = _branch(best[1], lat, lon)
+        box = 0.12  # ~10 km, widened if empty
+        rows = []
+        while not rows and box < 3:
+            rows = s.scalars(select(Branch).where(Branch.kind == "pharmacy", Branch.lat.between(lat - box, lat + box),
+                                                   Branch.lon.between(lon - box * 1.4, lon + box * 1.4))).all()
+            box *= 3
+        near_any = sorted((_branch(b, lat, lon) for b in rows), key=lambda x: x["km"])[:limit]
+        return {"stores": out, "any": near_any}
+
+
+def store_terms(st: Store) -> dict:
+    site = BY_SLUG.get(st.slug)
+    return {"pay": [x for x in (site.pay if site else "").split(",") if x], "pickup": bool(site and site.pickup),
+            "cart": bool(site and site.cart)}
 
 
 # ---------------- admin: fixing matches ----------------

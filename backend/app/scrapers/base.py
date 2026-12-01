@@ -225,6 +225,8 @@ class Site:
     delay: float = 1.5
     delivery_fee: float | None = None
     free_from: float | None = None
+    pay: str = ""  # published payment options: "card", "cod" (cash on delivery), comma separated
+    pickup: bool = False  # order online, pick up in a branch
     everything: bool = True  # whole catalogue (minus medicines), not only the known-brand list
     cart: str | None = None  # how a basket can be handed over: "woo" (?add-to-cart=ID) or "shopify" (/cart/ID:QTY)
 

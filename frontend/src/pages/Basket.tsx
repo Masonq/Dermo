@@ -1,10 +1,26 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { IconMinus, IconPlus, IconShoppingBag, IconTrash, IconExternalLink } from '@tabler/icons-react'
+import { IconMinus, IconPlus, IconShoppingBag, IconTrash, IconExternalLink, IconShoppingCartCheck } from '@tabler/icons-react'
 import { post, type BasketRes } from '../api'
 import { rsd, useT } from '../i18n'
 import { basket, useBasket } from '../basket'
 import Img from '../components/Img'
+
+// how this shop takes the order + one-click hand-over of the whole cart when the shop supports it
+function Terms({ g, freeFrom }: { g: { store: string; pay: string[]; pickup: boolean; checkout: string | null }; freeFrom?: number | null }) {
+  const t = useT()
+  const bits = [...g.pay.map((x) => t(x === 'cod' ? 'payCod' : 'payCard')), ...(g.pickup ? [t('pickup')] : []), ...(freeFrom ? [t('freeFrom', { x: rsd(freeFrom) })] : [])]
+  return (
+    <div className="bterms">
+      {bits.length > 0 && <small className="muted">{bits.join(' · ')}</small>}
+      {g.checkout && (
+        <a className="btn cta bcheckout" href={g.checkout} target="_blank" rel="noopener nofollow" title={t('orderHint')}>
+          <IconShoppingCartCheck size={18} /> {t('orderAt', { x: g.store })}
+        </a>
+      )}
+    </div>
+  )
+}
 
 export default function Basket() {
   const t = useT()
@@ -69,6 +85,7 @@ export default function Basket() {
                       <li key={l.offer}><span>{names.get(l.slug)} × {l.qty}</span><a href={l.go} target="_blank" rel="noopener nofollow">{rsd(l.cost)} <IconExternalLink size={14} /></a></li>
                     ))}
                   </ul>
+                  <Terms g={s} freeFrom={s.free_from} />
                 </details>
               ))}
             </div>
@@ -83,6 +100,7 @@ export default function Basket() {
                     <b>{g.store}</b>
                     <ul>{g.lines.map((l) => <li key={l.offer}><span>{names.get(l.slug)} × {l.qty}</span><a href={l.go} target="_blank" rel="noopener nofollow">{rsd(l.cost)} <IconExternalLink size={14} /></a></li>)}</ul>
                     <small className="muted">{g.delivery == null ? t('deliveryUnknown') : g.delivery === 0 ? t('freeDelivery') : `${t('delivery')} ${rsd(g.delivery)}`}</small>
+                    <Terms g={g} />
                   </div>
                 ))}
                 <div className="split-total">{t('total')} <b>{rsd(r.split.total)}</b></div>

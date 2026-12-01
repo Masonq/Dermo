@@ -722,3 +722,52 @@ body { overflow-x: hidden; }
   .offer-btn { background: none !important; color: var(--muted); height: auto; width: 20px; }
   .offer-btn span { display: none; }
 }
+
+/* delivery / payment terms in offers */
+.offer-pay { white-space: nowrap; flex: none; }
+@media (max-width: 860px) { .offer-meta .offer-pay { display: none; } }
+
+/* nearest pharmacies */
+.near { display: grid; gap: 14px; }
+.near-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.near-head h3 { margin: 0; }
+.near-ic { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: #e8f1ff; color: var(--accent); flex: none; }
+.near-ic.big { width: 52px; height: 52px; border-radius: 16px; }
+.near-btn { white-space: nowrap; }
+.near-msg { margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff6e5; color: #8a5a00; font-size: 14px; }
+.near-list { display: grid; }
+.near-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--line); animation: rise .4s calc(var(--i) * .05s) both; }
+.near-row:first-child { border-top: 0; }
+.near-main { display: grid; gap: 2px; min-width: 0; }
+.near-main small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.near-main .near-hours { display: inline-flex; align-items: center; gap: 4px; }
+.near-main .near-ours { color: var(--good); font-weight: 600; }
+.near-km { font-weight: 750; font-size: 16px; white-space: nowrap; }
+.near-go { display: inline-flex; align-items: center; gap: 5px; height: 38px; padding: 0 14px; border-radius: 12px; background: var(--accent); color: #fff; font-weight: 650; font-size: 14px; transition: background .15s; }
+.near-row:hover .near-go { background: var(--accent-ink); }
+.near-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.near-all { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-weight: 650; white-space: nowrap; font-size: 14px; }
+.near-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-top: 14px; padding: 14px 18px; background: var(--card); border-radius: 20px; box-shadow: var(--shadow); color: var(--ink); transition: transform .2s, box-shadow .2s; }
+.near-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-h); }
+.near-card > span:nth-child(2) { display: grid; gap: 2px; }
+.near-card small { color: var(--muted); font-size: 14px; }
+.near-card > svg { color: var(--accent); }
+.nearpage { display: grid; gap: 14px; padding-top: 8px; }
+.nearpage .page-title { margin-bottom: -6px; }
+.near-ask { display: grid; justify-items: center; gap: 14px; padding: 28px 20px; text-align: center; }
+.near-note { margin: 0; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* basket: terms + hand-over */
+.bterms { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0 4px; }
+.bcheckout { height: 42px; font-size: 14px; }
+@media (max-width: 860px) {
+  .near-head { grid-template-columns: auto minmax(0, 1fr); }
+  .near-btn { grid-column: 1 / -1; width: 100%; }
+  .near-go { width: 40px; padding: 0; justify-content: center; }
+  .near-go span { display: none; }
+  .near-foot { flex-direction: column; align-items: flex-start; }
+  .bcheckout { width: 100%; justify-content: center; }
+}
+.near-row .near-ic { width: 36px; height: 36px; border-radius: 30%; }

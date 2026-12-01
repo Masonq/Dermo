@@ -105,3 +105,18 @@ class PairSkip(Base):
 
 
 Index("ix_offers_product_price", Offer.product_id, Offer.price)
+
+
+class Branch(Base):
+    """A physical pharmacy / drugstore from OpenStreetMap (ODbL), linked to our shop when it is the same chain."""
+    __tablename__ = "branches"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    osm_id: Mapped[str] = mapped_column(String(30), unique=True)
+    store_slug: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    name: Mapped[str] = mapped_column(String(160), default="")
+    addr: Mapped[str] = mapped_column(String(200), default="")
+    city: Mapped[str] = mapped_column(String(80), default="")
+    hours: Mapped[str] = mapped_column(String(200), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="pharmacy")
+    lat: Mapped[float] = mapped_column(Float, index=True)
+    lon: Mapped[float] = mapped_column(Float, index=True)
