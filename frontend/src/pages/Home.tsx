@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { IconArrowRight, IconBarcode, IconListDetails, IconShoppingCartCheck, IconBolt } from '@tabler/icons-react'
 import { get, type Card, type Meta } from '../api'
-import { num, rsd, useLang, useT, type Key } from '../i18n'
+import { num, rsd, useT, type Key } from '../i18n'
 import SearchBox from '../components/SearchBox'
 import { CardRow } from '../components/ProductCard'
 import Img from '../components/Img'
-import { CountUp, StoreMark } from '../fx'
 
 type HomeData = { deals: Card[]; spread: Card[]; popular: Card[] }
 
@@ -67,7 +66,6 @@ function LiveStrip({ items }: { items: Card[] }) {
 export default function Home() {
   const t = useT()
   const meta = useMeta()
-  const lang = useLang()
   const [d, setD] = useState<HomeData | null>(null)
   useEffect(() => { get<HomeData>('/api/home').then(setD).catch(() => {}) }, [])
 
@@ -80,19 +78,6 @@ export default function Home() {
           <p className="hero-sub">{t('heroSub')}</p>
           <SearchBox big />
           <p className="hero-hint"><IconBarcode size={16} /> {t('orScan')}</p>
-          {meta && (
-            <div className="hero-stats">
-              <span><b><CountUp value={meta.total} format={num} /></b> {t('products')}</span>
-              <span><b><CountUp value={meta.stores.length} format={num} /></b> {t('pharmacies', { n: meta.stores.length })}</span>
-              <span><b><CountUp value={meta.compared} format={num} /></b> {t('compared')}</span>
-            </div>
-          )}
-          {meta && meta.stores.length > 0 && (
-            <div className="hero-stores">
-              {meta.stores.map((s, i) => <span key={s.slug} style={{ ['--i' as string]: i }}><StoreMark slug={s.slug} name={s.name} size={30} /></span>)}
-              {meta.updated && <small><i className="live-dot" />{t('updated')} {since(meta.updated, lang)}</small>}
-            </div>
-          )}
         </div>
       </section>
 

@@ -10,6 +10,7 @@ DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{ROOT / 'dermo.db'}")
 SITE_URL = os.getenv("SITE_URL", "http://localhost:5173").rstrip("/")
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 REPORTS = ROOT / "reports"
+LOGOS = Path(os.getenv("LOGOS_DIR", str(ROOT / "data" / "logos")))
 USER_AGENT = (
     "Mozilla/5.0 (compatible; DermoCenaBot/1.0; price comparison; +"
     + SITE_URL

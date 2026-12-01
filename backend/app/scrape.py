@@ -120,6 +120,11 @@ def full(slugs: list[str] | None = None):
         th.join()
     with session() as s:
         report["match"] = rebuild(s)
+    try:
+        from .logos import run as fetch_logos
+        report["logos"] = fetch_logos()
+    except Exception as e:  # logos are cosmetic, never fail the crawl
+        report["logos"] = repr(e)[:200]
     report["finished"] = datetime.utcnow().isoformat()
     REPORTS.mkdir(exist_ok=True)
     (REPORTS / "scrape-full.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
@@ -136,5 +141,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "full"
     if cmd == "full":
         full(sys.argv[2:] or None)
+    elif cmd == "logos":
+        from .logos import run as fetch_logos
+        print(fetch_logos())
     elif cmd == "match":
         match_only()

@@ -29,7 +29,8 @@ export function CountUp({ value, format }: { value: number | null | undefined; f
   return <>{format(v)}</>
 }
 
-// colour monogram instead of shop logos we are not allowed to copy
+// pharmacy's own icon (fetched by the crawler); colour monogram while it loads or if there is none
+const noLogo = new Set<string>()
 const PALETTE = ['#0c6cf2', '#ff6a00', '#12a150', '#8b5cf6', '#e2366b', '#0f9fb5', '#d97706', '#334155', '#6366f1', '#059669']
 export function storeColor(slug: string) {
   let h = 0
@@ -39,6 +40,14 @@ export function storeColor(slug: string) {
 export function StoreMark({ name, slug, size = 40, lit = true }: { name: string; slug: string; size?: number; lit?: boolean }) {
   const words = name.replace(/^(apoteka|apotekarska ustanova|au)\s+/i, '').split(/\s+/)
   const ini = (words[0]?.[0] || '') + (words[1]?.[0] || words[0]?.[1] || '')
+  const [failed, setFailed] = useState(noLogo.has(slug))
+  if (!failed) {
+    return (
+      <span className={'smark logo' + (lit ? ' lit' : '')} style={{ width: size, height: size }} aria-hidden>
+        <img src={`/api/logo/${slug}`} alt="" loading="lazy" onError={() => { noLogo.add(slug); setFailed(true) }} />
+      </span>
+    )
+  }
   return (
     <span className={'smark' + (lit ? ' lit' : '')} style={{ width: size, height: size, ['--c' as string]: storeColor(slug), fontSize: size * 0.36 }} aria-hidden>
       {ini.toUpperCase()}

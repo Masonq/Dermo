@@ -11,7 +11,7 @@ from .config import SITE_URL, ADMIN_TOKEN
 from .db import session, init_db
 from .models import Product, Offer, Store, PricePoint, Event, PairSkip
 import json as _json
-from .config import REPORTS
+from .config import REPORTS, LOGOS
 from .normalize import fold, valid_ean, CATEGORIES, strip_shop
 
 app = FastAPI(title="Dermo API", docs_url=None, redoc_url=None)
@@ -284,6 +284,14 @@ def basket(b: BasketIn):
             "single": single[:8],
             "split": {"total": round(split_total, 2), "groups": split_groups} if len(split_groups) > 1 else None,
         }
+
+
+@app.get("/api/logo/{slug}")
+def logo(slug: str):
+    f = LOGOS / f"{re.sub(r'[^a-z0-9-]', '', slug)}.png"
+    if not f.is_file():
+        raise HTTPException(404)
+    return Response(f.read_bytes(), media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/api/go/{offer_id}")
