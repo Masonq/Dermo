@@ -44,7 +44,17 @@ echo "== database tables"
 # leftovers of an interrupted deploy must not hold the tables
 pkill -f "from app.db import init_db" 2>/dev/null || true
 sudo -u postgres psql -d ulov -tAc "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname='ulov' and pid<>pg_backend_pid() and (state like 'idle in transaction%' or query ilike 'alter table%' or query ilike 'create table%')" | sed 's/^/   freed stuck sessions: /'
-(cd backend && ../.venv/bin/python -c "from app.db import init_db; init_db(); from app.scrape import ensure_stores; ensure_stores(); print('db ok')")
+INIT='from app.db import init_db; init_db(); from app.scrape import ensure_stores; ensure_stores(); print("db ok")'
+RESTART_SCRAPE=0
+if ! (cd backend && INIT_TRIES=6 ../.venv/bin/python -c "$INIT"); then
+  # an older price collection keeps the tables busy: pause it, update the tables, start it again
+  if systemctl is-active --quiet ulov-scrape.service; then
+    echo "   pausing the running price collection to update tables"
+    systemctl stop ulov-scrape.service
+    RESTART_SCRAPE=1
+  fi
+  (cd backend && ../.venv/bin/python -c "$INIT")
+fi
 
 # frontend (hashed file names + html never cached = no manual cache clearing after deploys)
 echo "== site build: installing packages and building (1-4 min, no output while it works)"
@@ -71,7 +81,7 @@ fi
 nginx -t && systemctl reload nginx
 
 # first price collection runs in the background (takes 1–2 hours, the site fills up as it goes)
-if [ ! -f reports/scrape-full.json ]; then systemctl start --no-block ulov-scrape.service; echo "first price collection started"; fi
+if [ ! -f reports/scrape-full.json ] || [ "$RESTART_SCRAPE" = 1 ]; then systemctl start --no-block ulov-scrape.service; echo "price collection started"; fi
 
 sleep 2
 echo "api: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/meta)  site: $(curl -s -o /dev/null -w '%{http_code}' https://$DOMAIN/)"

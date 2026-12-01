@@ -37,13 +37,16 @@ def init_db():
     from . import models  # noqa: F401
 
     Base.metadata.create_all(engine)
-    for attempt in range(60):  # a price collection may hold the table for a moment: retry, never block the site long
+    import os
+
+    tries = int(os.getenv("INIT_TRIES", "60"))
+    for attempt in range(tries):  # a price collection may hold the table for a moment: retry, never block the site long
         try:
             _add_missing_columns()
             return
         except OperationalError as e:
             # only a busy table is worth waiting for; any other database problem must be visible at once
-            if "lock" not in str(e).lower() or attempt == 59:
+            if "lock" not in str(e).lower() or attempt == tries - 1:
                 raise
             print("table is busy, waiting 5 s… held by:", _blockers(), flush=True)
             time.sleep(5)
