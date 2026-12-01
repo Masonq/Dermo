@@ -1,0 +1,9 @@
+[Unit]
+Description=Ulov — collect fashion sale prices from shop websites
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/ulov/backend
+ExecStart=/opt/ulov/.venv/bin/python -m app.scrape full
+TimeoutStartSec=10h
+ExecStartPost=/bin/bash /opt/ulov/tools/push-report.sh

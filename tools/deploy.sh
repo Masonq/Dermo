@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Ulov — idempotent deploy for Ubuntu 24.04. Run from /opt/ulov:  bash tools/deploy.sh
+set -euo pipefail
+APP=/opt/ulov
+DOMAIN=${DOMAIN:-ulov.89-208-113-147.sslip.io}
+PORT=${PORT:-8126}
+cd "$APP"
+mkdir -p reports
+LOG=reports/deploy.log
+exec > >(tee "$LOG") 2>&1
+echo "== deploy $(date -Is) @ $(git rev-parse --short HEAD)"
+
+need() { dpkg -s "$1" >/dev/null 2>&1 || PKGS="${PKGS:-} $1"; }
+for p in python3-venv python3-dev postgresql nginx certbot python3-certbot-nginx build-essential; do need "$p"; done
+if [ -n "${PKGS:-}" ]; then apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $PKGS; fi
+if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+  curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y -qq nodejs
+fi
+
+# database
+sudo -u postgres psql -tAc "select 1 from pg_roles where rolname='ulov'" | grep -q 1 || \
+  sudo -u postgres psql -c "create user ulov with password 'ulov_$(openssl rand -hex 6)'" >/dev/null
+if [ ! -f .env ]; then
+  PW=$(openssl rand -hex 16)
+  sudo -u postgres psql -c "alter user ulov with password '$PW'" >/dev/null
+  cat > .env <<ENV
+DATABASE_URL=postgresql+psycopg://ulov:$PW@localhost/ulov
+SITE_URL=https://$DOMAIN
+ADMIN_TOKEN=$(openssl rand -hex 12)
+ENV
+  chmod 600 .env
+  echo "created .env"
+fi
+sudo -u postgres psql -tAc "select 1 from pg_database where datname='ulov'" | grep -q 1 || \
+  sudo -u postgres createdb -O ulov ulov
+
+# backend
+[ -d .venv ] || python3 -m venv .venv
+.venv/bin/pip install -q --upgrade pip
+.venv/bin/pip install -q -r backend/requirements.txt
+(cd backend && ../.venv/bin/python -m pytest -q tests) || { echo "TESTS FAILED"; exit 1; }
+(cd backend && ../.venv/bin/python -c "from app.db import init_db; init_db(); from app.scrape import ensure_stores; ensure_stores(); print('db ok')")
+
+# frontend (hashed file names + html never cached = no manual cache clearing after deploys)
+(cd frontend && npm ci --no-audit --no-fund --loglevel=error && npm run build)
+
+# services
+sed "s/__PORT__/$PORT/g" deploy/ulov-api.service > /etc/systemd/system/ulov-api.service
+cp deploy/ulov-scrape.service deploy/ulov-scrape.timer deploy/ulov-autodeploy.service deploy/ulov-autodeploy.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now ulov-scrape.timer ulov-autodeploy.timer >/dev/null
+systemctl enable ulov-api >/dev/null
+systemctl restart ulov-api
+
+# nginx + https
+sed "s/__DOMAIN__/$DOMAIN/g; s/__PORT__/$PORT/g" deploy/nginx.conf > /etc/nginx/sites-available/ulov
+ln -sf /etc/nginx/sites-available/ulov /etc/nginx/sites-enabled/ulov
+nginx -t && systemctl reload nginx
+if [ ! -d "/etc/letsencrypt/live/$DOMAIN" ]; then
+  certbot --nginx -d "$DOMAIN" -n --agree-tos --register-unsafely-without-email --redirect || echo "certbot failed"
+else
+  certbot install --nginx -d "$DOMAIN" --cert-name "$DOMAIN" -n --redirect >/dev/null 2>&1 || true
+fi
+nginx -t && systemctl reload nginx
+
+# first price collection runs in the background (takes 1–2 hours, the site fills up as it goes)
+if [ ! -f reports/scrape-full.json ]; then systemctl start --no-block ulov-scrape.service; echo "first price collection started"; fi
+
+sleep 2
+echo "api: $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:$PORT/api/meta)  site: $(curl -s -o /dev/null -w '%{http_code}' https://$DOMAIN/)"
+systemctl --no-pager --lines=0 status ulov-api | grep -E 'Active|●' || true
+echo "== done: https://$DOMAIN"
+bash tools/push-report.sh

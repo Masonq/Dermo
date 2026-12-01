@@ -1,0 +1,10 @@
+[Unit]
+Description=Collect prices twice a day
+
+[Timer]
+OnCalendar=*-*-* 04:13:00
+OnCalendar=*-*-* 14:37:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,7 @@
+[Unit]
+Description=Ulov — deploy new commits from GitHub
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/ulov/tools/autodeploy.sh
+TimeoutStartSec=30min
