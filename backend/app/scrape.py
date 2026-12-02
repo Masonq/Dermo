@@ -11,7 +11,7 @@ from itertools import islice
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, update, delete
 
 from .config import REPORTS
 from .db import init_db, session
@@ -293,6 +293,11 @@ def main():
     with session() as s:
         crossshop.mark(s)
         quality.compute_all(s)
+        # privacy promise: anonymous usage data is kept 12 months at most
+        from .models import Event
+
+        s.execute(delete(Event).where(Event.at < datetime.utcnow() - timedelta(days=365)))
+        s.commit()
 
 
 if __name__ == "__main__":

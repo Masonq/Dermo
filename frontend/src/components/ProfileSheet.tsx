@@ -1,5 +1,6 @@
-import { IconCheck, IconChevronRight, IconHeartFilled, IconRefresh, IconTrendingDown, IconCards, IconHelpCircle } from '@tabler/icons-react'
+import { IconCheck, IconChevronRight, IconHeartFilled, IconRefresh, IconTrendingDown, IconCards, IconHelpCircle, IconDeviceMobile } from '@tabler/icons-react'
 import { startTour } from './Tour'
+import { useInstall } from './Install'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -49,6 +50,7 @@ export default function ProfileSheet({ onDone }: { onDone?: () => void }) {
   const [count, setCount] = useState<number | null>(null)
   const [cheaper, setCheaper] = useState<number | null>(null)
   const [reset, setReset] = useState(false)
+  const inst = useInstall()
   const set = (k: keyof Profile, v: string) => setP((x) => ({ ...x, [k]: v }) as Profile)
   const changed = JSON.stringify(p) !== JSON.stringify(cur)
 
@@ -153,6 +155,14 @@ export default function ProfileSheet({ onDone }: { onDone?: () => void }) {
         <span>{reset ? 'Sigurno? Dodirni još jednom' : 'Počni preporuke ispočetka'}</span>
         <IconChevronRight size={18} />
       </button>
+      {inst.can && (
+        <button className="pf-reset pf-help" onClick={inst.install}>
+          <IconDeviceMobile size={18} />
+          <span>Dodaj Snizz na početni ekran</span>
+          <IconChevronRight size={18} />
+        </button>
+      )}
+      {inst.sheet}
       <button className="pf-reset pf-help" onClick={() => { onDone?.(); startTour() }}>
         <IconHelpCircle size={18} />
         <span>Kako radi Snizz</span>

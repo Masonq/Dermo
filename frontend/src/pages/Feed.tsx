@@ -21,6 +21,7 @@ import {
   Shelf,
 } from "../components/Blocks";
 import CatRail from "../components/CatRail";
+import { InstallCard } from "../components/Install";
 import FilterSheet from "../components/FilterSheet";
 import Masonry, { useCols } from "../components/Masonry";
 import { CardSkeleton } from "../components/ProductCard";
@@ -269,6 +270,7 @@ export default function Feed({ shelf }: { shelf: string }) {
   const blocks = useMemo(() => {
     if (!plain) return [];
     const b: React.ReactNode[] = [];
+    b.push(<InstallCard key="inst" />);
     if (pulse?.drop) b.push(<DropOfDay key="drop" c={pulse.drop} />);
     if (lastShelf.length)
       b.push(

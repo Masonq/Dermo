@@ -5,6 +5,8 @@ import {
   IconHeart,
 } from "@tabler/icons-react";
 import {
+  Suspense,
+  lazy,
   createContext,
   useContext,
   useEffect,
@@ -24,15 +26,19 @@ import {
 import { lastOpened, saveY, snap } from "./nav";
 import { api, type Meta } from "./api";
 import Logo from "./components/Logo";
-import Admin from "./pages/Admin";
-import Favorites from "./pages/Favorites";
 import Feed from "./pages/Feed";
 import Onboarding from "./pages/Onboarding";
 import ProfileSheet from "./components/ProfileSheet";
 import { useSwipeDown } from "./components/useSwipeDown";
-import Outfit from "./pages/Outfit";
-import Product from "./pages/Product";
-import Swipe from "./pages/Swipe";
+import { loadProduct } from "./prefetch";
+
+// pages load when first opened: the feed comes up faster, admin never reaches visitors' phones
+const Admin = lazy(() => import("./pages/Admin"));
+const Favorites = lazy(() => import("./pages/Favorites"));
+const Outfit = lazy(() => import("./pages/Outfit"));
+const Product = lazy(loadProduct);
+const Swipe = lazy(() => import("./pages/Swipe"));
+const Info = lazy(() => import("./pages/Info"));
 import Tour from "./components/Tour";
 import { profileLabel, useFavs, useProfile } from "./state";
 import { visitOncePerDay } from "./track";
@@ -112,10 +118,16 @@ export default function App() {
     document.documentElement.classList.toggle("light", isAdmin);
   }, [isAdmin]);
 
-  if (isAdmin) return <Admin />;
+  if (isAdmin)
+    return (
+      <Suspense fallback={null}>
+        <Admin />
+      </Suspense>
+    );
   const full = loc.pathname === "/autfit" || loc.pathname === "/swipe";
   const pdp = loc.pathname.startsWith("/p/");
-  if (!profile && !loc.pathname.startsWith("/p/"))
+  const infoPage = ["/o-nama", "/privatnost", "/kontakt"].includes(loc.pathname);
+  if (!profile && !loc.pathname.startsWith("/p/") && !infoPage)
     return (
       <MetaCtx.Provider value={meta}>
         <Onboarding />
@@ -160,6 +172,7 @@ export default function App() {
       </header>
       <main className={"page" + (full ? " full" : "")}>
         <div key={loc.pathname} className={"route" + (moved.current ? " anim" : "")}>
+<Suspense fallback={<div className="route-wait" />}>
 <Routes>
           <Route path="/" element={<Feed shelf="" />} />
           <Route path="/zene" element={<Feed shelf="" />} />
@@ -170,8 +183,12 @@ export default function App() {
           <Route path="/autfit" element={<Outfit />} />
           <Route path="/profil" element={<div className="pf-page"><ProfileSheet /></div>} />
           <Route path="/p/:id" element={<Product />} />
+          <Route path="/o-nama" element={<Info page="about" />} />
+          <Route path="/privatnost" element={<Info page="privacy" />} />
+          <Route path="/kontakt" element={<Info page="contact" />} />
           <Route path="*" element={<Feed shelf="" />} />
         </Routes>
+</Suspense>
 </div>
       </main>
       {!full && (
@@ -186,6 +203,11 @@ export default function App() {
               Cene ažurirane: {new Date(meta.updated).toLocaleString("sr-RS")}
             </p>
           )}
+          <nav className="foot-links">
+            <Link to="/o-nama">O nama</Link>
+            <Link to="/privatnost">Privatnost</Link>
+            <Link to="/kontakt">Kontakt</Link>
+          </nav>
         </footer>
       )}
       <nav className={"tabbar" + (pdp ? " hide-m" : "")}>

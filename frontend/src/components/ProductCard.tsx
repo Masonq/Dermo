@@ -1,3 +1,4 @@
+import { prefetchItem } from "../prefetch";
 import {
   IconHeart,
   IconHeartFilled,
@@ -104,6 +105,7 @@ function ProductCard({
   const gone = c.active === false || c.sale === false;
   const cheaper = savedPrice && c.p < savedPrice;
   const to = `/p/${c.id}`;
+  const hov = useRef<ReturnType<typeof setTimeout>>(undefined);
   const clearLong = () => {
     if (gest.current.t) clearTimeout(gest.current.t);
     gest.current.t = 0;
@@ -120,8 +122,14 @@ function ProductCard({
           ["--ar" as string]: varied ? RATIOS[c.id % RATIOS.length] : "3 / 4",
         }}
         onContextMenu={(e) => e.preventDefault()}
+        onMouseEnter={() => {
+          // desktop: a moment of hovering = likely click
+          hov.current = setTimeout(() => prefetchItem(c.id), 90);
+        }}
+        onMouseLeave={() => clearTimeout(hov.current)}
         draggable={false}
         onPointerDown={(e) => {
+          prefetchItem(c.id);
           const g = gest.current;
           g.touch = e.pointerType !== "mouse";
           g.long = false;

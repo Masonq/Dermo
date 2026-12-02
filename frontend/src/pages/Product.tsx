@@ -22,13 +22,14 @@ export default function Product() {
   const { id } = useParams();
   const profile = useProfile();
   const nav = useNavigate();
-  const [it, setIt] = useState<Item | null>(null);
+  const [it, setIt] = useState<Item | null>(() => api.peekItem(Number(id), sizeParams(profile)));
   const [err, setErr] = useState(false);
   const [copied, setCopied] = useState("");
   const [storyBusy, setStoryBusy] = useState(false);
 
   useEffect(() => {
-    setIt(null);
+    // already prefetched (finger touched the card): draw it in the first frame, no skeleton
+    setIt(api.peekItem(Number(id), sizeParams(profile)));
     setErr(false);
     api
       .item(Number(id), sizeParams(profile))

@@ -1,0 +1,17 @@
+{
+  "name": "Snizz — svi popusti u tvojoj veličini",
+  "short_name": "Snizz",
+  "description": "Odeća i obuća na popustu iz svih prodavnica u Srbiji — samo ono što ima u tvojoj veličini.",
+  "lang": "sr",
+  "start_url": "/?src=app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0b0d",
+  "theme_color": "#0b0b0d",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

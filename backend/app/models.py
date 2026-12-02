@@ -93,6 +93,19 @@ class Event(Base):
     product_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     visitor: Mapped[str] = mapped_column(String(24), default="", index=True)
     at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    src: Mapped[str | None] = mapped_column(String(60), nullable=True)  # where the visit came from (utm / referrer)
+
+
+class Message(Base):
+    """Sent from the contact page; read in the admin."""
+    __tablename__ = "messages"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, index=True)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    contact: Mapped[str] = mapped_column(String(120), default="")
+    text: Mapped[str] = mapped_column(Text, default="")
+    visitor: Mapped[str] = mapped_column(String(24), default="")
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Rule(Base):

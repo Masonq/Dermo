@@ -2,7 +2,7 @@ import re
 from datetime import date, datetime, timedelta
 
 from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from sqlalchemy import String, and_, func, or_, select, update
 
 from . import crossshop
@@ -177,9 +177,9 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
     if honest:
         w.append(Product.honest != "fake")
     if q.strip():
-        for word in q.strip().split()[:5]:
-            like = f"%{word}%"
-            w.append(or_(Product.title.ilike(like), Product.brand.ilike(like)))
+        from . import search
+
+        w.extend(search.conditions(q, Product, CATEGORY_LABELS))
     sf = _size_filter(letter, shoe, waist)
     if sf is not None:
         w.append(sf)
@@ -425,7 +425,7 @@ def sitemap():
 
 from fastapi.responses import FileResponse  # noqa: E402
 
-from .models import Event, Rule  # noqa: E402
+from .models import Event, Message, Rule  # noqa: E402
 from .trends import TRENDS  # noqa: E402
 
 
@@ -470,8 +470,38 @@ def event(body: dict = Body(...)):
     if kind not in ("visit", "view", "dwell", "fav", "unfav", "click", "like", "skip", "unskip", "share"):
         return {"ok": False}
     pid = body.get("id")
+    src = None
+    if kind == "visit":
+        # where the visit came from: utm source/medium/campaign, the site that linked here, or direct
+        src = re.sub(r"[^a-z0-9._/\-]", "", str(body.get("src", "")).lower())[:60] or "direct"
     with session() as s:
-        s.add(Event(kind=kind, product_id=int(pid) if isinstance(pid, int) else None, visitor=str(body.get("v", ""))[:24]))
+        s.add(Event(kind=kind, product_id=int(pid) if isinstance(pid, int) else None, visitor=str(body.get("v", ""))[:24], src=src))
+    return {"ok": True}
+
+
+_SENT: dict = {}
+
+
+@app.post("/api/contact")
+def contact(body: dict = Body(...)):
+    """Message from the contact page (shows up in the admin)."""
+    import time as _t
+
+    from .models import Message
+
+    text = str(body.get("text", "")).strip()
+    if len(text) < 3:
+        raise HTTPException(400, "Napiši poruku")
+    v = str(body.get("v", ""))[:24]
+    now = _t.time()
+    recent = [t for t in _SENT.get(v, []) if now - t < 3600]
+    if len(recent) >= 5:
+        raise HTTPException(429, "Previše poruka — pokušaj kasnije")
+    _SENT[v] = recent + [now]
+    with session() as s:
+        s.add(Message(name=str(body.get("name", "")).strip()[:80], contact=str(body.get("contact", "")).strip()[:120],
+                      text=text[:4000], visitor=v))
+        s.commit()
     return {"ok": True}
 
 
@@ -750,6 +780,73 @@ def share_image(pid: int):
     return FileResponse(path, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
 
 
+@app.get("/api/og/{pid}.jpg")
+def og_image(pid: int):
+    """Picture for link previews (Viber, Telegram, Facebook, iMessage)."""
+    from .share import og_jpg
+
+    with session() as s:
+        p = s.get(Product, pid)
+        if not p:
+            raise HTTPException(404)
+        st = s.get(Store, p.store_id)
+        path = og_jpg(p, st)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+
+
+def _page_with_meta(title: str, desc: str, image: str, url: str) -> HTMLResponse:
+    """The site's index.html with the item's own preview tags (link previews don't run JavaScript)."""
+    import html as _h
+
+    from .config import ROOT
+
+    try:
+        page = (ROOT / "frontend" / "dist" / "index.html").read_text()
+    except OSError:
+        raise HTTPException(404)
+    page = re.sub(r'\s*<meta property="og:[^>]*>', "", page)
+    page = re.sub(r'\s*<meta name="twitter:[^>]*>', "", page)
+    page = re.sub(r"<title>.*?</title>", "", page, flags=re.S)
+    e = _h.escape
+    tags = (f'<title>{e(title)}</title>\n'
+            f'    <meta property="og:type" content="product" />\n'
+            f'    <meta property="og:site_name" content="Snizz" />\n'
+            f'    <meta property="og:title" content="{e(title)}" />\n'
+            f'    <meta property="og:description" content="{e(desc)}" />\n'
+            f'    <meta property="og:image" content="{e(image)}" />\n'
+            f'    <meta property="og:image:width" content="1200" />\n'
+            f'    <meta property="og:image:height" content="630" />\n'
+            f'    <meta property="og:url" content="{e(url)}" />\n'
+            f'    <meta name="twitter:card" content="summary_large_image" />\n  </head>')
+    page = page.replace("</head>", tags, 1)
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache, no-store, must-revalidate"})
+
+
+@app.get("/")
+def home_page(request: Request):
+    base = SITE_URL if SITE_URL.startswith("https") else f"{request.url.scheme}://{request.headers.get('host', '')}"
+    return _page_with_meta("Snizz — svi popusti u tvojoj veličini",
+                           "Odeća i obuća na popustu iz Zare, Reserved, Buzz, Sport Vision i drugih — samo ono što ima u tvojoj veličini.",
+                           f"{base}/og.png", f"{base}/")
+
+
+@app.get("/p/{pid}")
+def product_page(pid: int, request: Request):
+    """/p/123 opened from a shared link: the normal app, with the item's photo, price and discount in the preview."""
+    base = SITE_URL if SITE_URL.startswith("https") else f"{request.url.scheme}://{request.headers.get('host', '')}"
+    with session() as s:
+        p = s.get(Product, pid)
+        if not p:
+            return _page_with_meta("Snizz — svi popusti u tvojoj veličini", "Odeća i obuća na popustu iz svih prodavnica u Srbiji.",
+                                   f"{base}/og.png", f"{base}/p/{pid}")
+        st = s.get(Store, p.store_id)
+        price = f"{round(p.price):,}".replace(",", ".")
+        title = (f"−{p.discount}% " if p.discount and p.on_sale else "") + f"{p.brand + ' ' if p.brand else ''}{p.title} — {price} RSD"
+        old = f"umesto {round(p.old_price):,} RSD".replace(",", ".") if p.old_price and p.on_sale else ""
+        desc = " · ".join(x for x in [old, f"u prodavnici {st.name}", "Snizz — svi popusti u tvojoj veličini"] if x)
+        return _page_with_meta(title, desc, f"{base}/api/og/{pid}.jpg?v={round(p.price)}", f"{base}/p/{pid}")
+
+
 # ====================================================================== admin
 
 import shutil  # noqa: E402
@@ -848,6 +945,19 @@ def admin_overview(x_admin: str = Header("")):
                               .join(Product, Product.id == Event.product_id).where(Event.kind.in_(["click", "view", "fav"]), Event.at > wk, notme)
                               .group_by(Product.id, Product.title, Product.brand, Product.image)
                               .order_by(func.count().desc()).limit(10)).all()
+        # where visitors came from (first visit of the day carries the source)
+        def sources(days):
+            from sqlalchemy import literal_column
+
+            col = func.coalesce(Event.src, literal_column("'direct'"))
+            rows = s.execute(select(col, func.count(func.distinct(Event.visitor)))
+                             .where(Event.kind == "visit", Event.at > now - timedelta(days=days), notme)
+                             .group_by(col).order_by(func.count(func.distinct(Event.visitor)).desc())
+                             .limit(15)).all()
+            return [{"s": k, "n": n} for k, n in rows]
+
+        src = {"7": sources(7), "30": sources(30)}
+        unread = s.scalar(select(func.count()).select_from(Message).where(Message.read.is_(False))) or 0
         days = []
         for d in range(13, -1, -1):
             a = (now - timedelta(days=d)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -868,6 +978,8 @@ def admin_overview(x_admin: str = Header("")):
     return {
         "stores": stores,
         "owners": len(mine),
+        "sources": src,
+        "unread": unread,
         "stats": stats,
         "days": days,
         "top_stores": [{"n": n, "c": c} for n, c in top_stores],
@@ -911,6 +1023,34 @@ def _admin_row(p: Product, st: Store) -> dict:
             "o": round(p.old_price) if p.old_price else None, "d": p.discount, "c": p.category, "g": p.gender,
             "h": p.honest, "hl": p.honest_lock, "hid": p.hidden, "lock": p.cat_lock, "sale": p.on_sale, "hit": p.hit,
             "url": p.url}
+
+
+@app.get("/api/admin/messages")
+def admin_messages(x_admin: str = Header("")):
+    _admin(x_admin)
+    from .models import Message
+
+    with session() as s:
+        rows = s.scalars(select(Message).order_by(Message.at.desc()).limit(200)).all()
+        return [{"id": m.id, "at": m.at.isoformat() + "Z", "name": m.name, "contact": m.contact, "text": m.text,
+                 "read": m.read, "v": m.visitor} for m in rows]
+
+
+@app.post("/api/admin/messages/{mid}")
+def admin_message(mid: int, body: dict = Body(...), x_admin: str = Header("")):
+    _admin(x_admin)
+    from .models import Message
+
+    with session() as s:
+        m = s.get(Message, mid)
+        if not m:
+            raise HTTPException(404)
+        if body.get("delete"):
+            s.delete(m)
+        else:
+            m.read = bool(body.get("read", True))
+        s.commit()
+    return {"ok": True}
 
 
 @app.get("/api/admin/products")

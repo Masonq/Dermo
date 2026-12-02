@@ -39,9 +39,9 @@ export const visitor: string = (() => {
   return v
 })()
 
-export function ev(k: 'visit' | 'view' | 'dwell' | 'fav' | 'unfav' | 'click' | 'like' | 'skip' | 'unskip' | 'share', id?: number) {
+export function ev(k: 'visit' | 'view' | 'dwell' | 'fav' | 'unfav' | 'click' | 'like' | 'skip' | 'unskip' | 'share', id?: number, src?: string) {
   try {
-    const body = JSON.stringify({ k, id, v: visitor })
+    const body = JSON.stringify({ k, id, v: visitor, src })
     if (navigator.sendBeacon) navigator.sendBeacon('/api/ev', new Blob([body], { type: 'application/json' }))
     else fetch('/api/ev', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true })
   } catch {
@@ -112,11 +112,48 @@ export function resetSeen() {
   seenOnce.clear()
 }
 
+/** Where this visit came from: utm tags of our links, the site that sent the person here, the home-screen app, or direct. */
+function source(): { src: string; tagged: boolean } {
+  try {
+    const u = new URL(location.href)
+    const p = u.searchParams
+    const utm = ['utm_source', 'utm_medium', 'utm_campaign'].map((k) => p.get(k)).filter(Boolean)
+    const app = p.get('src') === 'app'
+    if (utm.length || p.has('src')) {
+      ;['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'src', 'fbclid', 'gclid'].forEach((k) => p.delete(k))
+      history.replaceState(history.state, '', u.pathname + (p.toString() ? '?' + p : '') + u.hash) // clean address bar
+    }
+    if (utm.length) return { src: utm.join('/'), tagged: true }
+    if (app) return { src: 'app', tagged: false }
+    const ref = document.referrer ? new URL(document.referrer).hostname.replace(/^(www|m|l|lm)\./, '') : ''
+    if (ref && ref !== location.hostname) {
+      const known: Record<string, string> = { 't.me': 'telegram', 'web.telegram.org': 'telegram', 'facebook.com': 'facebook', 'instagram.com': 'instagram', 'tiktok.com': 'tiktok', 'google.com': 'google', 'google.rs': 'google', 'youtube.com': 'youtube', 'reddit.com': 'reddit' }
+      return { src: known[ref] ?? ref, tagged: false }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { src: 'direct', tagged: false }
+}
+
 export function visitOncePerDay() {
   const day = new Date().toISOString().slice(0, 10)
+  const { src, tagged } = source()
+  // a link from a campaign counts even if this person already came today
+  let seen = ''
+  try {
+    seen = sessionStorage.getItem('ulov.src') ?? ''
+    if (tagged && seen !== src) {
+      sessionStorage.setItem('ulov.src', src)
+      if (ls('ulov.visit', '') === day) return ev('visit', undefined, src)
+    }
+  } catch {
+    /* ignore */
+  }
   if (ls('ulov.visit', '') !== day) {
     save('ulov.visit', day)
-    ev('visit')
+    save('ulov.days', ls<number>('ulov.days', 0) + 1) // days with a visit (the install card waits for the 3rd)
+    ev('visit', undefined, src)
   }
 }
 

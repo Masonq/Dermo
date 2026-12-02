@@ -65,6 +65,7 @@ export type Item = Card & {
 
 // short in-memory cache: going "back" redraws the page instantly instead of refetching
 const memo = new Map<string, { at: number; p: Promise<unknown> }>()
+const ready = new Map<string, unknown>() // answers already in hand: a prefetched page draws in the first frame
 const TTL = 3 * 60 * 1000
 async function get<T>(url: string): Promise<T> {
   const hit = memo.get(url)
@@ -74,8 +75,12 @@ async function get<T>(url: string): Promise<T> {
     return r.json()
   })
   memo.set(url, { at: Date.now(), p })
-  p.catch(() => memo.delete(url))
-  if (memo.size > 300) memo.delete(memo.keys().next().value as string)
+  p.then((v) => ready.set(url, v)).catch(() => (memo.delete(url), ready.delete(url)))
+  if (memo.size > 300) {
+    const k = memo.keys().next().value as string
+    memo.delete(k)
+    ready.delete(k)
+  }
   return p as Promise<T>
 }
 
@@ -109,6 +114,11 @@ export const api = {
   brands: (g: string) => get<{ b: string; n: number }[]>('/api/brands?g=' + g),
   items: (ids: number[], size: URLSearchParams) => get<Card[]>(`/api/items?ids=${ids.join(',')}&${size}`),
   item: (id: number, size: URLSearchParams) => get<Item>(`/api/item/${id}?${size}`),
+  peekItem: (id: number, size: URLSearchParams): Item | null => {
+    const k = `/api/item/${id}?${size}`
+    const m = memo.get(k)
+    return m && Date.now() - m.at < TTL ? ((ready.get(k) as Item) ?? null) : null
+  },
   stock: (id: number, size: string) => get<Stock>(`/api/stock/${id}?size=${encodeURIComponent(size)}`),
 }
 

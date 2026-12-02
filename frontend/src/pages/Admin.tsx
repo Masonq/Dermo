@@ -5,7 +5,7 @@ import Logo from '../components/Logo'
 import { visitor } from '../track'
 
 const KEY = 'ulov.admin'
-type Tab = 'home' | 'stores' | 'products' | 'nocat' | 'health'
+type Tab = 'home' | 'stores' | 'products' | 'nocat' | 'msgs' | 'health'
 
 async function call<T>(path: string, opts: RequestInit = {}): Promise<T> {
   const tok = localStorage.getItem(KEY) ?? ''
@@ -18,6 +18,8 @@ async function call<T>(path: string, opts: RequestInit = {}): Promise<T> {
 type Overview = {
   stores: { slug: string; name: string; color: string; enabled: boolean; active: number; sale: number; nocat: number; last_run: string | null; ok: boolean | null; error: string; minutes: number | null }[]
   owners: number
+  sources: Record<'7' | '30', { s: string; n: number }[]>
+  unread: number
   stats: Record<string, Record<string, number>>
   days: { d: string; v: number; c: number }[]
   top_stores: { n: string; c: number }[]
@@ -91,11 +93,13 @@ export default function Admin() {
               ['stores', 'Магазины'],
               ['products', 'Вещи'],
               ['nocat', 'Без категории'],
+              ['msgs', 'Сообщения'],
               ['health', 'Система'],
             ] as [Tab, string][]
           ).map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
               {l}
+              {k === 'msgs' && ov && ov.unread > 0 && <span className="count">{ov.unread}</span>}
               {k === 'nocat' && ov && ov.stores.reduce((a, s) => a + s.nocat, 0) > 0 && <span className="count">{ov.stores.reduce((a, s) => a + s.nocat, 0)}</span>}
             </button>
           ))}
@@ -110,6 +114,7 @@ export default function Admin() {
       {ov && tab === 'stores' && <Stores ov={ov} reload={load} flash={flash} />}
       {tab === 'products' && <Products flash={flash} />}
       {tab === 'nocat' && <Products flash={flash} nocat />}
+      {tab === 'msgs' && <Messages reload={load} />}
       {ov && tab === 'health' && <Health ov={ov} />}
       {tab === 'health' && <AiSettings flash={flash} />}
     </div>
@@ -147,6 +152,7 @@ function Stats({ ov }: { ov: Overview }) {
         Твои просмотры не считаются — исключено устройств: <b>{ov.owners}</b>. Чтобы исключить ещё одно (телефон, ноутбук), открой
         на нём админку один раз.
       </p>
+      <Sources ov={ov} />
       <h3>Посетители по дням</h3>
       <div className="bars">
         {ov.days.map((d) => (
@@ -496,4 +502,75 @@ function errText(e: string): string {
   if (/403|429|blocked/i.test(e)) return 'Магазин временно ограничил доступ. Попробуем при следующем сборе.'
   if (/unavailable/i.test(e)) return 'Не удалось получить каталог магазина. Попробуем при следующем сборе.'
   return 'Ошибка сбора: ' + e.split('\n')[0].replace(/\[SQL:.*$/s, '').slice(0, 140)
+}
+
+const SRC_NAMES: Record<string, string> = { direct: 'Прямые заходы', app: 'Иконка на телефоне', telegram: 'Telegram', facebook: 'Facebook', instagram: 'Instagram', tiktok: 'TikTok', google: 'Google', youtube: 'YouTube', reddit: 'Reddit' }
+
+function Sources({ ov }: { ov: Overview }) {
+  const [d, setD] = useState<'7' | '30'>('7')
+  const list = ov.sources[d] ?? []
+  const max = Math.max(1, ...list.map((x) => x.n))
+  return (
+    <>
+      <h3 className="adm-srch">
+        Откуда приходят
+        <span className="adm-seg">
+          {(['7', '30'] as const).map((k) => (
+            <button key={k} className={d === k ? 'on' : ''} onClick={() => setD(k)}>
+              {k} дней
+            </button>
+          ))}
+        </span>
+      </h3>
+      {list.length === 0 && <p className="muted">Пока нет данных.</p>}
+      <div className="adm-src">
+        {list.map((x) => (
+          <div key={x.s} className="src-row">
+            <span>{SRC_NAMES[x.s] ?? x.s}</span>
+            <i style={{ width: `${(x.n / max) * 100}%` }} />
+            <b>{x.n}</b>
+          </div>
+        ))}
+      </div>
+      <p className="adm-note">
+        Чтобы видеть канал, добавляй к ссылке метку: <code>?utm_source=viber&amp;utm_medium=kanal</code> — например
+        <code>snizz.rs/?utm_source=tiktok</code>. Ссылки без метки из Viber видны как «Прямые заходы».
+      </p>
+    </>
+  )
+}
+
+type Msg = { id: number; at: string; name: string; contact: string; text: string; read: boolean; v: string }
+
+function Messages({ reload }: { reload: () => void }) {
+  const [list, setList] = useState<Msg[] | null>(null)
+  const load = useCallback(() => {
+    call<Msg[]>('/api/admin/messages').then(setList).catch(() => setList([]))
+  }, [])
+  useEffect(load, [load])
+  const act = (m: Msg, body: object) =>
+    call(`/api/admin/messages/${m.id}`, { method: 'POST', body: JSON.stringify(body) }).then(() => {
+      load()
+      reload()
+    })
+  if (!list) return <p className="muted adm-body">Загрузка…</p>
+  return (
+    <div className="adm-body">
+      {list.length === 0 && <p className="muted">Сообщений пока нет. Они приходят со страницы «Kontakt».</p>}
+      {list.map((m) => (
+        <div key={m.id} className={'msg' + (m.read ? '' : ' new')}>
+          <div className="msg-h">
+            <b>{m.name || 'Без имени'}</b>
+            {m.contact && <span>{m.contact}</span>}
+            <small>{new Date(m.at).toLocaleString('ru-RU')}</small>
+          </div>
+          <p>{m.text}</p>
+          <div className="msg-a">
+            {!m.read && <button onClick={() => act(m, { read: true })}>Прочитано</button>}
+            <button className="del" onClick={() => act(m, { delete: true })}>Удалить</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }

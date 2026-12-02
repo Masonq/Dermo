@@ -37,6 +37,7 @@ export function setProfile(p: Profile) {
   emit()
 }
 export const useProfile = () => useSyncExternalStore(subscribe, () => profile)
+export const getProfile = () => profile
 
 export function toggleFav(id: number, price: number, force?: boolean) {
   const on = favs.some((f) => f.id === id)

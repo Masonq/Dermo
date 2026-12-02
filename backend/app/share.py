@@ -126,3 +126,81 @@ def story_png(p, store, site: str) -> Path:
     img.save(tmp, "PNG", optimize=True)
     tmp.rename(out)
     return out
+
+
+# ---------------------------------------------------------------- link preview (Viber, Telegram, Facebook…)
+OW, OH = 1200, 630
+DARK = (11, 11, 13)
+
+
+def og_jpg(p, store) -> Path:
+    """1200x630 card shown when a link to an item is shared: photo, price, discount, logo."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    out = CACHE / f"og2-{p.id}-{round(p.price)}.jpg"
+    if out.exists():
+        return out
+    img = Image.new("RGB", (OW, OH), DARK)
+    d = ImageDraw.Draw(img)
+    from .api import _img
+
+    # photo on the left
+    pw, ph_h = 520, OH - 60
+    ph = _photo((p.images or [p.image])[0] if p.images else _img(p.image))
+    card = Image.new("RGB", (pw, ph_h), (240, 239, 235))
+    if ph and store.slug in ("buzz", "sportvision"):
+        card = Image.new("RGB", (pw, ph_h), (255, 255, 255))
+        ph.thumbnail((pw - 50, ph_h - 50), Image.LANCZOS)
+        card.paste(ph, ((pw - ph.width) // 2, (ph_h - ph.height) // 2))
+    elif ph:
+        card = ImageOps.fit(ph, (pw, ph_h), Image.LANCZOS, centering=(0.5, 0.35))
+    mask = Image.new("L", (pw, ph_h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw, ph_h), radius=36, fill=255)
+    img.paste(card, (30, 30), mask)
+    if p.discount:
+        txt = f"−{p.discount}%"
+        f = _font(64, 850)
+        tw = d.textlength(txt, font=f)
+        d.rounded_rectangle((54, 54, 54 + tw + 44, 54 + 90), radius=26, fill=SALE)
+        d.text((54 + 22, 54 + 45), txt, font=f, fill=(255, 255, 255), anchor="lm")
+
+    # text on the right
+    x = 600
+    mark = Image.open(Path(__file__).parent / "assets" / "wordmark_light.png").convert("RGBA")
+    mh = 50
+    mark = mark.resize((round(mark.width * mh / mark.height), mh), Image.LANCZOS)
+    img.paste(mark, (x, 50), mark)
+    y = 170
+    d.text((x, y), _fit(d, (p.brand or store.name).upper(), _font(30, 760), OW - x - 40), font=_font(30, 760), fill=(160, 160, 168))
+    y += 50
+    tf = _font(46, 700)
+    words, lines, cur = (p.title or "").split(), [], ""
+    for wd in words:
+        t = (cur + " " + wd).strip()
+        if d.textlength(t, font=tf) > OW - x - 50 and cur:
+            lines.append(cur)
+            cur = wd
+        else:
+            cur = t
+    lines.append(cur)
+    if len(lines) > 2:
+        lines = lines[:2]
+        lines[1] = _fit(d, lines[1] + "…", tf, OW - x - 50)
+    for ln in lines:
+        d.text((x, y), ln, font=tf, fill=(255, 255, 255))
+        y += 58
+    y += 30
+    pf = _font(84, 850)
+    price = f"{_money(p.price)} RSD"
+    d.text((x, y), price, font=pf, fill=LIME if p.old_price else (255, 255, 255))
+    if p.old_price:
+        of = _font(38, 600)
+        old = f"{_money(p.old_price)} RSD"
+        d.text((x, y + 104), old, font=of, fill=(140, 140, 148))
+        ow = d.textlength(old, font=of)
+        d.line((x - 2, y + 127, x + ow + 2, y + 127), fill=(140, 140, 148), width=3)
+    d.text((x, OH - 70), f"u prodavnici {store.name}", font=_font(28, 600), fill=(140, 140, 148))
+
+    tmp = out.with_suffix(".tmp")
+    img.save(tmp, "JPEG", quality=86, optimize=True)
+    tmp.rename(out)
+    return out
