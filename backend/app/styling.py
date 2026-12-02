@@ -110,6 +110,28 @@ def season_now() -> str:
     return "zima" if m in (12, 1, 2) else "prolece" if m in (3, 4, 5) else "leto" if m in (6, 7, 8) else "jesen"
 
 
+# how dressed-up a piece is: 0 sport, 1 casual, 2 smart, 3 formal — a look stays within one step
+_SPORT = re.compile(r"trenerk|jogger|helank|tajic|sportsk|trening|running|\bdry|softshell|fleece|polar|trail|\bgym")
+_SMART = re.compile(r"kosulj|polo|kardigan|chino|na crtu|straight|loafer|mokasin|chelsea|derby|kozn|vun|kasmir|merino|trenc|mantil|kaput|rolk|dolcevit")
+_FORMAL = re.compile(r"\bsako|blejzer|blazer|\bodel|salonk|stikl|oksford|na crtu.*vun|smoking")
+_WIDE = re.compile(r"baggy|wide|\bsirok|loose|oversize|over size|relaxed|barrel|parasut|balon|boxy|\bflare")
+
+
+def formality(p) -> int:
+    t = fold(p.title)
+    if _FORMAL.search(t):
+        return 3
+    if _SMART.search(t):
+        return 2
+    if _SPORT.search(t) or p.category == "trenerke":
+        return 0
+    return 1
+
+
+def is_wide(p) -> bool:
+    return bool(_WIDE.search(fold(p.title)))
+
+
 PATTERN = re.compile(r"print|grafik|leopard|zebra|cvet|karo|prug|tufn|kamuflaz|camo|sljok|cirkon|dezen|motiv")
 
 
@@ -172,9 +194,13 @@ def look_name(style: dict, items: list) -> tuple[str, str]:
 
 def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Random, locked: dict, outer_p: float,
             want_dress: bool, tries: int = 1200) -> list | None:
-    """Best scoring look under budget. pools: slot -> [(product, fit)]."""
+    """Best scoring look under budget, built the way stylists do it: pick a hero piece that defines
+    the style, then add pieces that match it in colour (3-colour rule, one accent on a small piece),
+    in formality (no gym sneakers with a blazer) and in silhouette (oversize top + slim bottom or vice versa).
+    pools: slot -> [(product, fit)]."""
     best, best_s = None, -9e9
     slots_basic = ["dress", "shoes"] if want_dress else ["top", "bottom", "shoes"]
+    volume_ok = style["k"] in ("street", "y2k", "gorpcore")  # these styles wear big on big on purpose
     for _ in range(tries):
         look = {}
         ok = True
@@ -208,17 +234,33 @@ def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Rand
                 continue
         if outer_p >= 1 and outer_pool and "outer" not in look:
             continue  # winter: a look without a jacket is not a look
+        # formality: everything within one step (smart shoes with a hoodie or gym sneakers with a blazer = no)
+        fm = [formality(p) for p in items]
+        if max(fm) - min(fm) > 2:
+            continue
         fit = sum(f for _, f in look.values()) / len(look)
+        # hero piece: the look is about one clearly on-style piece
+        hero = max(f for _, f in look.values())
         h = harmony([p.color for p in items], style)
         loud = sum(1 for p in items if PATTERN.search(fold(p.title)))
         if loud > 1:
             h -= 0.6 * (loud - 1)  # one statement piece per look
-        if len({p.color for p in items if p.color}) > 3:
-            h -= 0.3
+        cols = {p.color for p in items if p.color}
+        if len(cols) > 3:
+            h -= 0.4  # three-colour rule
+        # 60/30/10: an accent colour belongs on a small piece (shoes, top under a jacket), not on the big ones
+        for sl in ("outer", "bottom", "dress"):
+            if sl in look and look[sl][0].color and look[sl][0].color not in NEUTRAL and len(cols) > 2:
+                h -= 0.25
+        if max(fm) - min(fm) == 2:
+            h -= 0.7
+        # silhouette: volume on top or at the bottom, rarely both
+        if not volume_ok and "top" in look and "bottom" in look and is_wide(look["top"][0]) and is_wide(look["bottom"][0]):
+            h -= 0.5
         saved = sum((p.old_price or p.price) - p.price for p in items)
         use = total / budget
-        s = fit * 2.2 + h * 3.0 + min(saved / max(budget, 1), 1) * 1.2 + (0.6 if use > 0.55 else 0) + len(look) * 0.15
-        s += rnd.random() * 0.6
+        s = fit * 2.0 + hero * 0.6 + h * 3.0 + min(saved / max(budget, 1), 1) * 1.0 + (0.6 if use > 0.55 else 0) + len(look) * 0.15
+        s += rnd.random() * 0.5
         if s > best_s:
             best, best_s = look, s
     return best

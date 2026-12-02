@@ -8,6 +8,7 @@ import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
 
 const BUDGETS = [5000, 8000, 12000, 20000]
+const PICK: Record<string, string> = { outer: 'jaknu', top: 'gornji deo', bottom: 'donji deo', dress: 'haljinu', shoes: 'obuću' }
 // board tiles are wide: show the garment, not the face
 const TILE_FOCUS: Record<string, string> = { top: '50% 62%', outer: '50% 45%', dress: '50% 45%' }
 const SEASONS = [
@@ -21,6 +22,22 @@ function seasonNow() {
   return m === 12 || m <= 2 ? 'zima' : m <= 5 ? 'prolece' : m <= 8 ? 'leto' : 'jesen'
 }
 const BUILD = ['Biram jaknu…', 'Biram gornji deo…', 'Tražim donji deo…', 'Biram obuću…', 'Slažem boje…']
+
+const shownIds: number[] = []
+
+function preload(urls: string[], ms: number) {
+  const all = Promise.all(
+    urls.map(
+      (u) =>
+        new Promise<void>((ok) => {
+          const im = new Image()
+          im.onload = im.onerror = () => ok()
+          im.src = u
+        }),
+    ),
+  )
+  return Promise.race([all, new Promise((ok) => setTimeout(ok, ms))])
+}
 
 /** animated number (total price) */
 function useCount(v: number) {
@@ -79,6 +96,9 @@ export default function Outfit() {
   const [budget, setBudget] = useState(k0?.budget ?? saved0.budget ?? 8000)
   const [season, setSeason] = useState(k0?.season ?? saved0.season ?? seasonNow())
   const [fresh, setFresh] = useState(-1)
+  // the "stylist is picking" reel: how many pieces have landed (99 = all, no reel running)
+  const [landed, setLanded] = useState(99)
+  const [scan, setScan] = useState(0)
   const [step, setStep] = useState(0)
   const [hist, setHist] = useState<Look[]>(k0?.hist ?? [])
   const [hi, setHi] = useState(k0?.hi ?? -1)
@@ -144,11 +164,16 @@ export default function Outfit() {
             seed: seed.current++,
             locked: reset ? {} : locked,
             // pieces from the last looks step back, so the next one feels new
-            recent: reset ? [] : histRef.current.slice(-3).flatMap((l) => l.items.map((c) => c.id)),
+            // everything shown in this visit, in any style: switching style must not bring back the same pieces
+            recent: shownIds.slice(-60),
           }),
         )
-        .then((r) => {
+        .then(async (r) => {
           if (id !== req.current) return
+          // the reel only looks good with its photos ready: give them a moment to load
+          if (!('error' in r)) await preload([...Object.values(r.reel ?? {}).flat(), ...r.items.map((c) => c.i)], 900)
+          if (id !== req.current) return
+          if (!('error' in r)) r.items.forEach((c) => shownIds.push(c.id))
           if ('error' in r) {
             if (reset) setHist([]), setHi(-1)
             setErr(r.error)
@@ -166,7 +191,7 @@ export default function Outfit() {
                 setDir(0)
                 return -1
               }),
-            1600,
+            3400,
           )
           if (reset) {
             setHist([r])
@@ -233,6 +258,40 @@ export default function Outfit() {
     el.style.transform = dx ? `translate3d(${dx}px, 0, 0) rotate(${dx / 45}deg)` : ''
     el.style.opacity = mode === 'out' ? '0' : String(1 - Math.min(0.35, Math.abs(dx) / 900))
   }
+  // a new look: every tile flips through candidates, then they stop one by one
+  useEffect(() => {
+    const l = hist[hi]
+    if (fresh !== hi || !l) return
+    const n = l.items.length
+    const all = (l.reel && Object.values(l.reel).flat()) || []
+    all.forEach((u) => (new Image().src = u))
+    setLanded(0)
+    const timers: ReturnType<typeof setTimeout>[] = []
+    for (let i = 0; i < n; i++)
+      timers.push(
+        setTimeout(() => {
+          setLanded(i + 1)
+          navigator.vibrate?.(7)
+        }, 820 + i * 360),
+      )
+    timers.push(setTimeout(() => setLanded(99), 820 + n * 360 + 700))
+    // items looked through, counting up while the reel runs
+    const target = l.scanned || 120
+    const t0 = performance.now()
+    let raf = 0
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / (820 + n * 360))
+      setScan(Math.round(target * (1 - Math.pow(1 - k, 2))))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => {
+      timers.forEach(clearTimeout)
+      cancelAnimationFrame(raf)
+    }
+  }, [fresh, hi]) // eslint-disable-line react-hooks/exhaustive-deps
+  const picking = landed !== 99 && !!look && landed < look.items.length
+
   // a look that could not be loaded: bring the old board back
   useEffect(() => {
     const el = boardEl.current
@@ -338,7 +397,21 @@ export default function Outfit() {
           </div>
         </div>
         <div className="ofx-title">
-          {look ? (
+          {look && picking ? (
+            <div className="ofx-scan" aria-live="polite">
+              <h1>
+                Biram {PICK[look.items[landed]?.slot] ?? 'look'}
+                <i className="dots">
+                  <b />
+                  <b />
+                  <b />
+                </i>
+              </h1>
+              <p>
+                Pregledano <b>{scan.toLocaleString('sr-RS')}</b> stvari u tvojoj veličini
+              </p>
+            </div>
+          ) : look ? (
             <>
               <h1 key={look.name}>
                 {look.name}
@@ -375,25 +448,43 @@ export default function Outfit() {
           <div
             key={hi + ':' + look.items.map((c) => c.id).join(',')}
             className={
-              'board n' + look.items.length + (fresh === hi ? ' build' : dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '')
+              'board n' + look.items.length + (fresh === hi ? ' fresh' : dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '') + (picking ? ' picking' : '')
             }
             ref={boardEl}
           >
-            {look.items.map((c, i) => (
+            {look.items.map((c, i) => {
+              const reel = fresh === hi && landed !== 99 ? look.reel?.[c.slot] ?? [] : []
+              const spinning = landed !== 99 && i >= landed && fresh === hi
+              const justLanded = fresh === hi && landed !== 99 && i < landed
+              return (
               <button
                 key={c.slot}
-                className={'tile g' + area[i] + (c.fit ? ' contain' : '') + (c.slot === 'shoes' ? ' shoes' : '') + (locked[c.slot] === c.id ? ' locked' : '')}
-                style={{ ['--d' as string]: `${i * 120}ms`, ['--r' as string]: `${i % 2 ? 7 : -7}deg` }}
-                onClick={() => !drag.current.moved && setSheet(i)}
+                className={
+                  'tile g' + area[i] + (c.fit ? ' contain' : '') + (c.slot === 'shoes' ? ' shoes' : '') + (locked[c.slot] === c.id ? ' locked' : '') +
+                  (spinning ? ' spinning' + (i === landed ? ' slow' : '') : '') + (justLanded ? ' landed' : '')
+                }
+                style={{ ['--n' as string]: Math.max(1, reel.length) }}
+                onClick={() => !drag.current.moved && !spinning && setSheet(i)}
                 aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
               >
-                <img src={c.i} alt="" draggable={false} style={c.fit ? undefined : { objectPosition: TILE_FOCUS[c.slot] ?? focus(c)?.objectPosition }} />
+                {spinning && reel.length > 0 ? (
+                  <span className="reel" aria-hidden="true">
+                    <span className="strip">
+                      {[...reel, ...reel].map((u, k) => (
+                        <img key={k} src={u} alt="" draggable={false} />
+                      ))}
+                    </span>
+                  </span>
+                ) : (
+                  <img src={c.i} alt="" draggable={false} style={c.fit ? undefined : { objectPosition: TILE_FOCUS[c.slot] ?? focus(c)?.objectPosition }} />
+                )}
                 <span className="tag">
-                  {c.label} · {rsdShort(c.p)}
+                  {spinning ? `${c.label}…` : `${c.label} · ${rsdShort(c.p)}`}
                 </span>
                 <span className="sw">{locked[c.slot] === c.id ? <IconLock size={16} /> : <IconArrowsExchange size={17} />}</span>
               </button>
-            ))}
+              )
+            })}
           </div>
         ) : (
           <div className={'board n3 sk' + (err && !busy ? ' empty' : '')}>

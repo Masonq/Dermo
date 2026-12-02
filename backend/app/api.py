@@ -74,6 +74,16 @@ def _img(u: str) -> str:
     return (u or "").replace("/thumbs_350/", "/thumbs_800/").replace("_350_350px", "_800_800px")
 
 
+def _thumb(u: str) -> str:
+    """small copy for quick previews (outfit reel): ~10-25 KB instead of 100+"""
+    u = u or ""
+    if "static.zara.net" in u:
+        return re.sub(r"([?&])w=\d+", r"\1w=240", u) if "w=" in u else u + ("&" if "?" in u else "?") + "w=240"
+    if "/media/catalog/product/cache/" in u:
+        return re.sub(r"/cache/\d+/", "/cache/350/", u)
+    return u.replace("/thumbs_800/", "/thumbs_350/").replace("_800_800px", "_350_350px")
+
+
 FIT_CATS = {"patike", "cizme", "sandale", "cipele", "torbe", "aksesoari"}
 
 
@@ -489,11 +499,22 @@ NOT_FOR_LOOKS = (r"kopack|futsal|indoor|turf|\b(ic|tf|fg|sg|ag|mg|in)\b|kompresi
 WINTER_SHOE = r"cizm|gleznj|chelsea|\bboots?\b|zimsk|postavljen|krzn|vodootporn|waterproof|gore.?tex|gtx|high.?top|visoke? (patik|sar)|\bmid\b|vibram|trek|planinar"
 
 
+def _belongs_elsewhere(p, style: dict, slot: str) -> bool:
+    for other in styling.STYLES:
+        if other["k"] == style["k"]:
+            continue
+        rule = other["slots"].get(slot)
+        if rule and styling.match(p, rule) >= 2:
+            return True
+    return False
+
+
 def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, list]:
     from .normalize import fold
 
     se = styling.SEASONS[season]
     pools = {}
+    _pools.scanned = 0
     for slot, rule in style["slots"].items():
         cats = [c for c in dict.fromkeys(rule[0] + se["add"].get(slot, [])) if c not in se["skip"]]
         if not cats or (slot == "outer" and se["outer"] <= 0):
@@ -501,6 +522,7 @@ def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, lis
         rule = (cats, rule[1], rule[2])
         rows = s.scalars(select(Product).where(*w, Product.category.in_(cats), Product.image != "", Product.price <= budget * 0.7)
                          .order_by(Product.discount.desc()).limit(500)).all()
+        _pools.scanned += len(rows)
         cand = []
         for p in rows:
             t = fold(p.title)
@@ -509,6 +531,8 @@ def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, lis
             f = styling.match(p, rule)
             if f <= 0:
                 continue
+            if f < 2 and _belongs_elsewhere(p, style, slot):
+                continue  # a generic piece here, a signature piece of another style: show it there
             warm = bool(re.search(se["prefer"], t)) and not (season == "zima" and re.search(r"prsluk|\bvest\b|kosulja-jakn|overshirt", t))
             if warm:
                 f *= 1.5  # made for this season
@@ -529,6 +553,18 @@ def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, lis
         strong = [c for c in cand if c[1] >= 1.8]
         pools[slot] = (strong if len(strong) >= 3 else cand)[:40]
     return pools
+
+
+def _reel(out: dict, pools: dict, rnd) -> dict:
+    """candidates the 'stylist' flips through before landing on each piece"""
+    reel = {}
+    for it in out.get("items", []):
+        pool = [p for p, _ in pools.get(it["slot"], []) if p.id != it["id"] and p.image]
+        pick = rnd.sample(pool, min(6, len(pool))) if pool else []
+        reel[it["slot"]] = [_thumb(_img(p.image)) for p in pick]
+    out["reel"] = reel
+    out["scanned"] = getattr(_pools, "scanned", 0)
+    return out
 
 
 def _look_out(style: dict, look: dict, stores, mine, name="", why="", ai=False) -> dict:
@@ -638,7 +674,7 @@ def look(body: dict = Body(...)):
                 lk = looks[seed % len(looks)]
                 items = {sl: prod(pid) for sl, pid in lk["items"].items()}
                 if all(items.values()):
-                    return _look_out(style, items, stores, mine, lk.get("name", ""), lk.get("why", ""), ai=True)
+                    return _reel(_look_out(style, items, stores, mine, lk.get("name", ""), lk.get("why", ""), ai=True), pools, rnd)
 
         best = styling.compose(pools, style, budget, rnd, locked, outer_p, want_dress)
         if not best and want_dress:
@@ -650,7 +686,7 @@ def look(body: dict = Body(...)):
         out = _look_out(style, best, stores, mine)
         if outer_p >= 1 and "outer" not in best:
             out["why"] = "Zimska jakna ne staje u ovaj budžet — izaberi veći budžet za ceo zimski look."
-        return out
+        return _reel(out, pools, rnd)
 
 
 @app.get("/api/share/{pid}.png")
