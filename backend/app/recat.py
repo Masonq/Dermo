@@ -18,6 +18,10 @@ def main() -> None:
                 fixed += 1
         s.commit()
     print(f"recategorised: {fixed}")
+    from . import crossshop
+
+    with session() as s:
+        print(f"same item in several shops, shown once: {crossshop.mark(s)}")
 
 
 if __name__ == "__main__":

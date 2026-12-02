@@ -159,6 +159,41 @@ export default function Product() {
 
           <Honest it={it} />
 
+          {it.others?.length > 0 && (
+            <div className="shops">
+              <h3>Ista stvar u drugim prodavnicama</h3>
+              <div className="shop-row cur">
+                <span className="sn">{it.store.name}</span>
+                <b>{rsd(it.p)}</b>
+                <span className="tag">
+                  {it.others.every((o) => o.p >= it.p)
+                    ? "Najjeftinije"
+                    : "Ovde"}
+                </span>
+              </div>
+              {it.others.map((o) => (
+                <a
+                  key={o.id}
+                  className="shop-row"
+                  href={`/go/${o.id}?v=${visitor}`}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <span className="sn">{o.sn}</span>
+                  <b className={o.p < it.p ? "lower" : ""}>{rsd(o.p)}</b>
+                  <span className="go">
+                    {o.p < it.p
+                      ? `${rsdShort(it.p - o.p)} jeftinije`
+                      : o.p > it.p
+                        ? `${rsdShort(o.p - it.p)} skuplje`
+                        : "ista cena"}
+                    <IconArrowUpRight size={16} />
+                  </span>
+                </a>
+              ))}
+            </div>
+          )}
+
           {it.kind !== "none" && (
             <div className="sizes">
               <h3>

@@ -2,7 +2,7 @@ import { IconArrowUpRight, IconArrowsExchange, IconChevronLeft, IconChevronRight
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { api, rsdShort, type Look, type LookItem, type StyleCard } from '../api'
+import { api, focus, rsdShort, type Look, type LookItem, type StyleCard } from '../api'
 import { StoreTag } from '../components/ProductCard'
 import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
@@ -288,7 +288,7 @@ export default function Outfit() {
                 onClick={() => !drag.current.moved && setSheet(i)}
                 aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
               >
-                <img src={c.i} alt="" draggable={false} />
+                <img src={c.i} alt="" draggable={false} style={focus(c)} />
                 <span className="tag">
                   {c.label} · {rsdShort(c.p)}
                 </span>
@@ -397,7 +397,7 @@ function SwapSheet({
         <div className="grab" />
         <div className="zs-cur">
           <Link to={`/p/${cur.id}`} className={'zs-ph' + (cur.fit ? ' contain' : '') + (cur.slot === 'shoes' ? ' shoes' : '')}>
-            <img src={cur.i} alt="" />
+            <img src={cur.i} alt="" style={focus(cur)} />
           </Link>
           <div className="zs-info">
             <span className="zs-slot">{cur.label}</span>
@@ -441,7 +441,7 @@ function SwapSheet({
               }}
             >
               <span className={'zs-aph' + (a.fit ? ' contain' : '') + (a.slot === 'shoes' ? ' shoes' : '')}>
-                <img src={a.i} alt="" loading="lazy" />
+                <img src={a.i} alt="" loading="lazy" style={focus(a)} />
                 {a.d > 0 && <em>−{a.d}%</em>}
               </span>
               <b>{a.b}</b>

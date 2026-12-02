@@ -15,6 +15,7 @@ export type Card = {
   fresh: boolean
   hit?: boolean
   col?: string
+  xn?: number
   fit?: boolean
   sz: [string, number][]
   active?: boolean
@@ -50,6 +51,7 @@ export type Item = Card & {
   sizes: { l: string; t: string[]; q: number }[]
   known: boolean
   similar: Card[]
+  others: { id: number; s: string; sn: string; p: number; o: number | null; d: number; sale: boolean }[]
 }
 
 // short in-memory cache: going "back" redraws the page instantly instead of refetching
@@ -98,3 +100,12 @@ export const api = {
 
 export const rsd = (n: number) => n.toLocaleString('sr-RS').replace(/,/g, '.') + ' RSD'
 export const rsdShort = (n: number) => n.toLocaleString('sr-RS').replace(/,/g, '.')
+
+/** where the item sits on a model photo: crop to it, not to the face */
+const FOCUS: Record<string, string> = {
+  patike: '50% 90%', cizme: '50% 88%', sandale: '50% 92%', cipele: '50% 90%',
+  sortsevi: '50% 74%', pantalone: '50% 72%', farmerke: '50% 72%', suknje: '50% 66%', trenerke: '50% 55%',
+  majice: '50% 22%', kosulje: '50% 22%', duksevi: '50% 22%', dzemperi: '50% 22%', jakne: '50% 25%', sakoi: '50% 25%',
+  haljine: '50% 40%', kupaci: '50% 45%', donji_ves: '50% 40%',
+}
+export const focus = (c: { c?: string; fit?: boolean }) => (c.fit ? undefined : { objectPosition: FOCUS[c.c ?? ''] ?? '50% 35%' })

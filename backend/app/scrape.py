@@ -277,6 +277,10 @@ def main():
         reps = list(ex.map(run_store, slugs))
     name = "scrape-full.json" if mode == "full" else f"scrape-{'-'.join(slugs)}.json"
     (REPORTS / name).write_text(json.dumps({"at": datetime.utcnow().isoformat(), "stores": reps}, ensure_ascii=False, indent=1))
+    from . import crossshop
+
+    with session() as s:
+        crossshop.mark(s)
 
 
 if __name__ == "__main__":

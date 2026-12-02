@@ -61,6 +61,9 @@ class Product(Base):
     cat_lock: Mapped[bool] = mapped_column(Boolean, default=False)  # category/gender set by the admin
     honest_lock: Mapped[bool] = mapped_column(Boolean, default=False)  # honesty label set by the admin
     dup: Mapped[bool] = mapped_column(Boolean, default=False)  # same item in another colour, shown once
+    model: Mapped[str | None] = mapped_column(String(40), default="")  # manufacturer style code (e.g. DZ2795-609)
+    xdup: Mapped[bool] = mapped_column(Boolean, default=False)  # same model is cheaper in another shop: shown once
+    xn: Mapped[int | None] = mapped_column(Integer, default=0)  # how many other shops have this model on sale
     rank: Mapped[float] = mapped_column(Float, default=0)  # feed order for "popular"
 
 

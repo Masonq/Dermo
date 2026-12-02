@@ -7,7 +7,7 @@ import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import QuickView from "./QuickView";
-import { rsdShort, type Card } from "../api";
+import { focus, rsdShort, type Card } from "../api";
 import { useMeta } from "../App";
 import { toggleFav, useFavs } from "../state";
 import { ev, learn, watchSeen } from "../track";
@@ -174,6 +174,7 @@ function ProductCard({
             <img
               src={c.i}
               alt={c.t}
+              style={focus(c)}
               loading="lazy"
               decoding="async"
               onLoad={() => setLoaded(true)}
@@ -184,6 +185,7 @@ function ProductCard({
               className="alt"
               src={c.i2}
               alt=""
+              style={focus(c)}
               loading="lazy"
               decoding="async"
             />
@@ -209,7 +211,17 @@ function ProductCard({
         <div className="meta">
           <div className="row1">
             <span className="brand-n">{c.b}</span>
-            <StoreTag slug={c.s} brand={c.b} />
+            <span className="st-wrap">
+              <StoreTag slug={c.s} brand={c.b} />
+              {!!c.xn && (
+                <span
+                  className="xn"
+                  title="Ista stvar ima i u drugim prodavnicama — ovde je najjeftinija"
+                >
+                  +{c.xn}
+                </span>
+              )}
+            </span>
           </div>
           <div className="title">{c.t}</div>
           <div className="prices">

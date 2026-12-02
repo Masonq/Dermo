@@ -1,7 +1,7 @@
 import { IconArrowBackUp, IconArrowUpRight, IconHeartFilled, IconX } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, rsdShort, type Card } from '../api'
+import { api, focus, rsdShort, type Card } from '../api'
 import { StoreTag } from '../components/ProductCard'
 import { setLastOpened } from '../nav'
 import { toggleFav, useProfile } from '../state'
@@ -240,7 +240,7 @@ export default function Swipe() {
                 onPointerCancel={isTop ? () => ((g.current.on = false), paint(0, 0, 'back')) : undefined}
               >
                 <div className={'sw-ph' + (c.fit ? ' contain st-' + c.s : '')}>
-                  <img src={src} alt={c.t} draggable={false} />
+                  <img src={src} alt={c.t} draggable={false} style={focus(c)} />
                   {isTop && photos.length > 1 && (
                     <div className="sw-dots">
                       {photos.map((_, i) => (

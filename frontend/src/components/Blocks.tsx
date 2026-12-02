@@ -1,7 +1,7 @@
 import { IconArrowRight, IconCards, IconFlame, IconHanger, IconTrendingUp } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, rsdShort, type Card, type Trend } from '../api'
+import { api, focus, rsdShort, type Card, type Trend } from '../api'
 import ProductCard from './ProductCard'
 
 /** Big banner: the biggest price drop of the day. */
@@ -9,7 +9,7 @@ export function DropOfDay({ c }: { c: Card }) {
   return (
     <Link to={`/p/${c.id}`} className="blk drop-day rise">
       <div className="dd-ph">
-        <img src={c.i} alt={c.t} loading="lazy" />
+        <img src={c.i} alt={c.t} loading="lazy" style={focus(c)} />
       </div>
       <div className="dd-tx">
         <span className="kicker">

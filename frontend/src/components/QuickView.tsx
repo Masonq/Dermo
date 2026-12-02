@@ -1,7 +1,7 @@
 import { IconArrowUpRight, IconRosetteDiscountCheckFilled } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, rsdShort, type Card, type Item } from '../api'
+import { api, focus, rsdShort, type Card, type Item } from '../api'
 import { sizeParams, useProfile } from '../state'
 import { visitor } from '../track'
 import { FavButton, StoreTag } from './ProductCard'
@@ -34,7 +34,7 @@ export default function QuickView({ c, onClose }: { c: Card; onClose: () => void
         <div className="grab" />
         <div className={'qv-imgs' + (c.fit ? ' contain' : '')}>
           {imgs.slice(0, 6).map((src, i) => (
-            <img key={src + i} src={src} alt="" loading={i ? 'lazy' : 'eager'} />
+            <img key={src + i} src={src} alt="" loading={i ? 'lazy' : 'eager'} style={focus(c)} />
           ))}
         </div>
         <div className="qv-body">

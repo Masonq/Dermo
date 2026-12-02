@@ -95,6 +95,7 @@ def _card(p: Product, st: Store, mine: list[str]) -> dict:
         "fresh": bool(p.sale_since and p.sale_since > now - timedelta(hours=48)),
         "hit": bool(p.hit),
         "col": p.color,
+        "xn": p.xn or 0,
         "sz": [[x["l"], x["q"]] for x in (p.sizes or []) if x.get("l")][:14],
     }
 
@@ -127,7 +128,7 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
            letter="", shoe="", waist="", shelf="", trend="", hit=0):
     stores = _stores(s)
     by_slug = {x.slug: x.id for x in stores.values()}
-    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.hidden.is_not(True), Product.category != "", Product.category != "nemoda"]
+    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.hidden.is_not(True), Product.xdup.is_not(True), Product.category != "", Product.category != "nemoda"]
     if trend:
         w.append(Product.trends.like(f"% {trend} %"))
     if hit:
@@ -293,8 +294,16 @@ def item(pid: int, letter: str = "", shoe: str = "", waist: str = ""):
             "sizes": p.sizes or [],
             "known": p.sizes_known,
         })
+        # the same model in other shops
+        c["others"] = []
+        if p.model:
+            for o in s.scalars(select(Product).where(Product.model == p.model, Product.id != p.id, Product.active,
+                                                     Product.store_id != p.store_id).order_by(Product.price)).all():
+                ost = s.get(Store, o.store_id)
+                c["others"].append({"id": o.id, "s": ost.slug, "sn": ost.name, "p": round(o.price),
+                                    "o": round(o.old_price) if o.old_price else None, "d": o.discount, "sale": o.on_sale})
         # similar: same category & gender, on sale, cheapest first
-        sim = s.scalars(select(Product).where(Product.active, Product.on_sale, Product.dup.is_not(True), Product.category == p.category,
+        sim = s.scalars(select(Product).where(Product.active, Product.on_sale, Product.dup.is_not(True), Product.xdup.is_not(True), Product.category == p.category,
                                               Product.gender == p.gender, Product.id != p.id)
                         .order_by(Product.discount.desc()).limit(12)).all()
         stores = _stores(s)
