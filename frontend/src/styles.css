@@ -1087,3 +1087,44 @@ a.shop-row:hover .go { color: var(--ink); }
 @keyframes busyin { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
 .board.busy { filter: blur(2px) saturate(0.6); opacity: 0.45; transition: filter 0.3s, opacity 0.3s; }
 @media (prefers-reduced-motion: reduce) { .board.build .tile, .board.build .tile .tag, .board.build .tile .sw, .board.build .tile::after { animation: none; } }
+
+/* ---------- profile ---------- */
+.pf { padding: 0 18px; }
+.pf-page { max-width: 560px; margin: 0 auto; padding-top: 18px; }
+.pf-page .pf { padding: 0; }
+.pf-h { font-size: 26px; font-weight: 900; text-transform: uppercase; letter-spacing: -0.02em; line-height: 1.1; }
+.pf-g { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 18px; background: var(--card2); }
+.pf-g button { height: 46px; border-radius: 14px; font-size: 16px; font-weight: 800; color: #9a9aa3; transition: background 0.2s, color 0.2s; }
+.pf-g button.on { background: var(--lime); color: #0b0b0d; }
+.pf-card { margin-top: 12px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.pf-sec { padding: 14px 0 14px; }
+.pf-sec + .pf-sec { border-top: 1px solid var(--line); }
+.pf-t { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0 16px; }
+.pf-t span { font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pf-t b { font-size: 15px; font-weight: 850; color: var(--lime); }
+.pf-row { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px 2px; scroll-padding-inline: 16px; scrollbar-width: none; }
+.pf-row::-webkit-scrollbar { display: none; }
+.pf-sz { flex: 0 0 auto; min-width: 54px; height: 54px; padding: 0 12px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--card2); color: var(--ink); transition: background 0.2s, color 0.2s, transform 0.15s var(--ease); }
+.pf-sz:active { transform: scale(0.94); }
+.pf-sz b { font-size: 16px; font-weight: 850; line-height: 1; }
+.pf-sz small { font-size: 10.5px; font-weight: 700; color: var(--muted); line-height: 1; }
+.pf-sz.any { font-size: 14px; font-weight: 800; }
+.pf-sz.on { background: var(--lime); color: #0b0b0d; }
+.pf-sz.on small { color: rgba(11, 11, 13, 0.6); }
+.pf-live { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+.pf-live b { color: var(--ink); font-weight: 850; }
+.pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.pf-stats a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 14px 6px 12px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); transition: transform 0.15s var(--ease); }
+.pf-stats a:active { transform: scale(0.96); }
+.pf-stats b { font-size: 22px; font-weight: 900; line-height: 1.1; }
+.pf-stats span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.pf-stats .r { color: var(--sale); } .pf-stats .g { color: var(--good); } .pf-stats .l { color: var(--lime); }
+.pf-reset { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 0 16px; height: 52px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink2); font-size: 14.5px; font-weight: 700; text-align: left; }
+.pf-reset span { flex: 1; }
+.pf-reset.sure { color: var(--sale); box-shadow: inset 0 0 0 1px var(--sale); }
+.pf-foot { position: sticky; bottom: 0; margin: 14px -18px 0; padding: 14px 18px 0; background: linear-gradient(180deg, transparent, #151518 30%); }
+.pf-page .pf-foot { margin: 14px 0 0; padding: 14px 0 0; background: linear-gradient(180deg, transparent, var(--bg) 30%); bottom: calc(var(--tab) + 4px); }
+.pf-save { width: 100%; height: 54px; border-radius: 18px; gap: 8px; }
+.pf-save:disabled { opacity: 1; background: var(--card2); color: var(--muted); }
+.pf-row { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%); }
+@media (min-width: 900px) { .zsheet .pf { padding: 10px 26px 0; } .zsheet .pf-foot { margin: 14px -26px 0; padding: 14px 26px 0; } }

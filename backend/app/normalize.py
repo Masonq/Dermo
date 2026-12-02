@@ -59,7 +59,7 @@ def gender_of(*texts: str) -> str:
 CATEGORIES: list[tuple[str, str, str]] = [
     # key, label (sr), regex on folded title + shop category path
     ("patike", "Patike", r"patik|sneaker|tenisic|trainers?\b|running shoe"),
-    ("cizme", "Čizme", r"cizm|gleznjac|boot|cokul"),
+    ("cizme", "Čizme", r"cizm|gleznjac|\bboots?\b|bootie|cokul"),
     ("sandale", "Sandale i papuče", r"sandal|papuc|japank|natikac|slide|mule|klomp"),
     ("cipele", "Cipele", r"cipel|mokasin|baletank|balerin|loafer|stikl|salonk|espadril|obuca|shoes?\b|derby|oksford"),
     ("jakne", "Jakne i kaputi", r"jakn|kaput|krzno|mantil|parka|pufer|puffer|prsluk|vetrovk|bunda|trenc|outerwear|anorak|\bcoats?\b|jacket|poncho|pelerin|shacket"),

@@ -89,7 +89,7 @@ SEASONS: dict[str, dict] = {
     "zima": {"n": "Zima", "skip": {"sortsevi", "sandale", "kupaci"},
              "skip_rx": r"bez rukava|kratk\w* rukav|lanen|\blan\b|sorts|bermud|japank|mrezast|providn|tank top|crop",
              "prefer": r"pufer|puffer|perj|kaput|mantil|bunda|zimsk|vun|kasmir|krzn|parka|shearling|pletenin|rolk|dolcevit|duks|flis|fleece|termo|cizm|gleznj|chelsea|postavljen|topl",
-             "outer": 1.0, "add": {}},
+             "outer": 1.0, "add": {"shoes": ["cizme"]}},
     "jesen": {"n": "Jesen", "skip": {"sortsevi", "sandale", "kupaci"},
               "skip_rx": r"bez rukava|lanen|\blan\b|japank|bermud|mrezast",
               "prefer": r"kozn|bomber|teksas|denim|trenc|mantil|sako|blejzer|vetrovk|prsluk|kardigan|pletenin|kord|samt|velvet|flanel|karo|cizm|chelsea|gleznj|braon|bordo|maslin|kamel",

@@ -8,6 +8,8 @@ import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
 
 const BUDGETS = [5000, 8000, 12000, 20000]
+// board tiles are wide: show the garment, not the face
+const TILE_FOCUS: Record<string, string> = { top: '50% 62%', outer: '50% 45%', dress: '50% 45%' }
 const SEASONS = [
   { k: 'zima', n: 'Zima', I: IconSnowflake },
   { k: 'prolece', n: 'Proleće', I: IconPlant2 },
@@ -354,7 +356,7 @@ export default function Outfit() {
                 onClick={() => !drag.current.moved && setSheet(i)}
                 aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
               >
-                <img src={c.i} alt="" draggable={false} style={focus(c)} />
+                <img src={c.i} alt="" draggable={false} style={c.fit ? undefined : { objectPosition: TILE_FOCUS[c.slot] ?? focus(c)?.objectPosition }} />
                 <span className="tag">
                   {c.label} · {rsdShort(c.p)}
                 </span>

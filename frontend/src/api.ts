@@ -106,7 +106,7 @@ export const rsdShort = (n: number) => n.toLocaleString('sr-RS').replace(/,/g, '
 const FOCUS: Record<string, string> = {
   patike: '50% 90%', cizme: '50% 88%', sandale: '50% 92%', cipele: '50% 90%',
   sortsevi: '50% 74%', pantalone: '50% 72%', farmerke: '50% 72%', suknje: '50% 66%', trenerke: '50% 55%',
-  majice: '50% 22%', kosulje: '50% 22%', duksevi: '50% 22%', dzemperi: '50% 22%', jakne: '50% 25%', sakoi: '50% 25%',
+  majice: '50% 40%', kosulje: '50% 40%', duksevi: '50% 40%', dzemperi: '50% 40%', jakne: '50% 35%', sakoi: '50% 35%',
   haljine: '50% 40%', kupaci: '50% 45%', donji_ves: '50% 40%',
 }
 export const focus = (c: { c?: string; fit?: boolean }) => (c.fit ? undefined : { objectPosition: FOCUS[c.c ?? ''] ?? '50% 35%' })

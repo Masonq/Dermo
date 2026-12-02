@@ -482,6 +482,13 @@ def _setting(s, key: str, default: str = "") -> str:
     return row.value if row and row.value else default
 
 
+# sport gear and underwear never go into a street look
+NOT_FOR_LOOKS = (r"kopack|futsal|indoor|turf|\b(ic|tf|fg|sg|ag|mg|in)\b|kompresi|compression|base ?layer|termo ves|"
+                 r"\bdres\b|jersey|golmansk|kupac|ronjen|biciklist|helank|tajic|sprinter|tenisk\w* za tenis|"
+                 r"donji ves|bokser|carap|pidzam|kucn")
+WINTER_SHOE = r"cizm|gleznj|chelsea|\bboots?\b|zimsk|postavljen|krzn|vodootporn|waterproof|gore.?tex|gtx|high.?top|visoke? (patik|sar)|\bmid\b|vibram|trek|planinar"
+
+
 def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, list]:
     from .normalize import fold
 
@@ -506,16 +513,21 @@ def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, lis
             if warm:
                 f *= 1.5  # made for this season
             cand.append((p, f * (1 + p.discount / 250), warm))
+        cand = [c for c in cand if not re.search(NOT_FOR_LOOKS, fold(c[0].title))]
+        if style["k"] in ("street", "sporty", "gorpcore") and slot == "shoes":  # no heels with a hoodie
+            cand = [c for c in cand if not re.search(r"stikl|potpetic|salonk|stiletto|elegantn", fold(c[0].title))]
         cand.sort(key=lambda x: -x[1])
         # winter: jacket and top must really be warm when there is enough to choose from
         if season == "zima" and slot == "outer":  # a denim jacket or a trench is not a winter jacket
             cand = [c for c in cand if c[2] or not re.search(r"teksas|denim|trenc|vetrovk|lagan|kosulj|bomber|sako|blejzer", fold(c[0].title))]
-        if season == "zima" and slot in ("outer", "top") and sum(1 for c in cand if c[2]) >= (2 if slot == "outer" else 5):
+        if season == "zima" and slot == "shoes":  # winter: boots, high-tops, lined or waterproof shoes
+            cand = [(p, f, bool(re.search(WINTER_SHOE, fold(p.title)) or p.category == "cizme")) for p, f, _ in cand]
+        if season == "zima" and slot in ("outer", "top", "shoes") and sum(1 for c in cand if c[2]) >= (5 if slot == "top" else 2):
             cand = [c for c in cand if c[2]]
         cand = [(p, f) for p, f, _ in cand]
-        # when the style has enough real matches, generic pieces stay out
+        # when the style has real matches, generic pieces stay out
         strong = [c for c in cand if c[1] >= 1.8]
-        pools[slot] = (strong if len(strong) >= 8 else cand)[:40]
+        pools[slot] = (strong if len(strong) >= 3 else cand)[:40]
     return pools
 
 

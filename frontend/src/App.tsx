@@ -29,6 +29,7 @@ import Admin from "./pages/Admin";
 import Favorites from "./pages/Favorites";
 import Feed from "./pages/Feed";
 import Onboarding from "./pages/Onboarding";
+import ProfileSheet from "./components/ProfileSheet";
 import Outfit from "./pages/Outfit";
 import Product from "./pages/Product";
 import Swipe from "./pages/Swipe";
@@ -160,7 +161,7 @@ export default function App() {
           <Route path="/omiljeno" element={<Favorites />} />
           <Route path="/swipe" element={<Swipe />} />
           <Route path="/autfit" element={<Outfit />} />
-          <Route path="/profil" element={<Onboarding edit />} />
+          <Route path="/profil" element={<div className="pf-page"><ProfileSheet /></div>} />
           <Route path="/p/:id" element={<Product />} />
           <Route path="*" element={<Feed shelf="" />} />
         </Routes>
@@ -239,10 +240,10 @@ function SizesSheet({ onClose }: { onClose: () => void }) {
         className="zsheet tall"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-label="Moje veličine"
+        aria-label="Tvoj profil"
       >
         <div className="grab" />
-        <Onboarding edit onDone={close} />
+        <ProfileSheet onDone={close} />
       </div>
     </div>
   );

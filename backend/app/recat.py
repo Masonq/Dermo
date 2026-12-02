@@ -16,6 +16,12 @@ def main() -> None:
             if c and c != p.category:
                 p.category = c
                 fixed += 1
+        # "bootcut" jeans were once taken for boots
+        for p in s.scalars(select(Product).where(Product.category == "cizme", Product.title.ilike("%bootcut%"), Product.cat_lock.is_not(True))):
+            c = category_of(p.title)
+            if c and c != p.category:
+                p.category = c
+                fixed += 1
         s.commit()
     print(f"recategorised: {fixed}")
     from . import crossshop
