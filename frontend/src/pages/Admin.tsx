@@ -43,7 +43,7 @@ export default function Admin() {
         if (e.message === '403') {
           localStorage.removeItem(KEY)
           setOk(false)
-          setErr('Pogrešna lozinka')
+          setErr('Неверный пароль')
         }
       })
   }, [])
@@ -51,14 +51,14 @@ export default function Admin() {
     if (ok) load()
   }, [ok, load])
   useEffect(() => {
-    document.title = 'Ulov — admin'
+    document.title = 'Ulov — админка'
   }, [])
 
   if (!ok)
     return (
       <div className="adm-login">
         <Logo />
-        <h1>Admin</h1>
+        <h1>Админка</h1>
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -67,8 +67,8 @@ export default function Admin() {
             setOk(true)
           }}
         >
-          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Lozinka" autoFocus />
-          <button className="primary">Uđi</button>
+          <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Пароль" autoFocus />
+          <button className="primary">Войти</button>
         </form>
         {err && <p className="warn">{err}</p>}
       </div>
@@ -81,11 +81,11 @@ export default function Admin() {
         <nav className="adm-tabs">
           {(
             [
-              ['home', 'Statistika'],
-              ['stores', 'Prodavnice'],
-              ['products', 'Stvari'],
-              ['nocat', 'Bez kategorije'],
-              ['health', 'Sistem'],
+              ['home', 'Статистика'],
+              ['stores', 'Магазины'],
+              ['products', 'Вещи'],
+              ['nocat', 'Без категории'],
+              ['health', 'Система'],
             ] as [Tab, string][]
           ).map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
@@ -94,28 +94,29 @@ export default function Admin() {
             </button>
           ))}
         </nav>
-        <button className="ghost icon" onClick={load} aria-label="Osveži">
+        <button className="ghost icon" onClick={load} aria-label="Обновить">
           <IconRefresh size={20} />
         </button>
       </header>
       {msg && <div className="toast">{msg}</div>}
-      {!ov && <p className="muted">Učitavanje…</p>}
+      {!ov && <p className="muted">Загрузка…</p>}
       {ov && tab === 'home' && <Stats ov={ov} />}
       {ov && tab === 'stores' && <Stores ov={ov} reload={load} flash={flash} />}
       {tab === 'products' && <Products flash={flash} />}
       {tab === 'nocat' && <Products flash={flash} nocat />}
       {ov && tab === 'health' && <Health ov={ov} />}
+      {tab === 'health' && <AiSettings flash={flash} />}
     </div>
   )
 }
 
 function Stats({ ov }: { ov: Overview }) {
   const rows: [string, string][] = [
-    ['visitors', 'Posetioci'],
-    ['view', 'Pregledi stvari'],
-    ['click', 'Prelazi u prodavnicu'],
-    ['fav', 'Sačuvano'],
-    ['share', 'Deljenja'],
+    ['visitors', 'Посетители'],
+    ['view', 'Просмотры вещей'],
+    ['click', 'Переходы в магазин'],
+    ['fav', 'Сохранения'],
+    ['share', 'Репосты'],
   ]
   const max = Math.max(1, ...ov.days.map((d) => d.v))
   return (
@@ -123,9 +124,9 @@ function Stats({ ov }: { ov: Overview }) {
       <div className="adm-table">
         <div className="tr th">
           <span />
-          <span>Danas</span>
-          <span>7 dana</span>
-          <span>30 dana</span>
+          <span>Сегодня</span>
+          <span>7 дней</span>
+          <span>30 дней</span>
         </div>
         {rows.map(([k, l]) => (
           <div className="tr" key={k}>
@@ -136,10 +137,10 @@ function Stats({ ov }: { ov: Overview }) {
           </div>
         ))}
       </div>
-      <h3>Posetioci po danima</h3>
+      <h3>Посетители по дням</h3>
       <div className="bars">
         {ov.days.map((d) => (
-          <div key={d.d} className="bar" title={`${d.d}: ${d.v} posetilaca, ${d.c} prelaza`}>
+          <div key={d.d} className="bar" title={`${d.d}: ${d.v} посетителей, ${d.c} переходов`}>
             <i style={{ height: `${(d.v / max) * 100}%` }} />
             <small>{d.d.slice(8)}</small>
           </div>
@@ -147,8 +148,8 @@ function Stats({ ov }: { ov: Overview }) {
       </div>
       <div className="adm-2">
         <div>
-          <h3>Prelazi po prodavnicama (7 dana)</h3>
-          {ov.top_stores.length === 0 && <p className="muted">Još nema prelaza.</p>}
+          <h3>Переходы по магазинам (7 дней)</h3>
+          {ov.top_stores.length === 0 && <p className="muted">Переходов пока нет.</p>}
           {ov.top_stores.map((s) => (
             <div className="tr" key={s.n}>
               <span>{s.n}</span>
@@ -157,8 +158,8 @@ function Stats({ ov }: { ov: Overview }) {
           ))}
         </div>
         <div>
-          <h3>Najgledanije stvari (7 dana)</h3>
-          {ov.top_items.length === 0 && <p className="muted">Još nema podataka.</p>}
+          <h3>Самые просматриваемые вещи (7 дней)</h3>
+          {ov.top_items.length === 0 && <p className="muted">Данных пока нет.</p>}
           {ov.top_items.map((s) => (
             <a className="tr item" key={s.id} href={`/p/${s.id}`} target="_blank" rel="noopener">
               <img src={s.i} alt="" />
@@ -177,15 +178,15 @@ function Stats({ ov }: { ov: Overview }) {
 function Stores({ ov, reload, flash }: { ov: Overview; reload: () => void; flash: (m: string) => void }) {
   const run = (store?: string) =>
     call<{ ok: boolean; msg?: string }>('/api/admin/run', { method: 'POST', body: JSON.stringify({ store }) })
-      .then((r) => flash(r.ok ? 'Sakupljanje je pokrenuto' : r.msg || 'Greška'))
-      .catch(() => flash('Greška'))
+      .then((r) => flash(r.ok ? 'Сбор запущен' : r.msg || 'Ошибка'))
+      .catch(() => flash('Ошибка'))
   return (
     <div className="adm-body">
       <div className="adm-actions">
         <button className="primary" onClick={() => run()}>
-          <IconPlayerPlay size={18} /> Sakupi sve sada
+          <IconPlayerPlay size={18} /> Собрать всё сейчас
         </button>
-        {ov.health.running && <span className="live"><i />Sakupljanje radi</span>}
+        {ov.health.running && <span className="live"><i />Идёт сбор</span>}
       </div>
       <div className="adm-stores">
         {ov.stores.map((s) => (
@@ -193,27 +194,27 @@ function Stores({ ov, reload, flash }: { ov: Overview; reload: () => void; flash
             <div className="st-top">
               <i className="sdot" style={{ background: s.color }} />
               <b>{s.name}</b>
-              <span className={'pill ' + (s.ok === false ? 'bad' : s.ok ? 'good' : '')}>{s.ok === false ? 'greška' : s.ok ? 'OK' : '—'}</span>
+              <span className={'pill ' + (s.ok === false ? 'bad' : s.ok ? 'good' : '')}>{s.ok === false ? 'ошибка' : s.ok ? 'OK' : '—'}</span>
             </div>
             <div className="st-nums">
               <span>
-                <b>{s.active.toLocaleString('sr-RS')}</b> stvari
+                <b>{s.active.toLocaleString('sr-RS')}</b> вещей
               </span>
               <span>
-                <b>{s.sale.toLocaleString('sr-RS')}</b> na popustu
+                <b>{s.sale.toLocaleString('sr-RS')}</b> со скидкой
               </span>
               <span>
-                <b>{s.nocat}</b> bez kat.
+                <b>{s.nocat}</b> без кат.
               </span>
             </div>
             <p className="muted small">
-              Poslednje: {s.last_run ? new Date(s.last_run).toLocaleString('sr-RS') : 'nikad'}
-              {s.minutes != null && ` · ${s.minutes} min`}
+              Последний сбор: {s.last_run ? new Date(s.last_run).toLocaleString('sr-RS') : 'никогда'}
+              {s.minutes != null && ` · ${s.minutes} мин`}
             </p>
-            {s.error && <p className="warn small">{s.error}</p>}
+            {s.error && <p className="warn small">{errText(s.error)}</p>}
             <div className="st-btns">
               <button className="ghost" onClick={() => run(s.slug)}>
-                <IconPlayerPlay size={16} /> Sakupi
+                <IconPlayerPlay size={16} /> Собрать
               </button>
               <label className="switch">
                 <input
@@ -221,13 +222,13 @@ function Stores({ ov, reload, flash }: { ov: Overview; reload: () => void; flash
                   checked={s.enabled}
                   onChange={(e) =>
                     call(`/api/admin/store/${s.slug}`, { method: 'POST', body: JSON.stringify({ enabled: e.target.checked }) }).then(() => {
-                      flash(e.target.checked ? 'Uključeno' : 'Isključeno — stvari su sakrivene')
+                      flash(e.target.checked ? 'Включён' : 'Выключен — вещи скрыты')
                       reload()
                     })
                   }
                 />
                 <span />
-                {s.enabled ? 'Uključena' : 'Isključena'}
+                {s.enabled ? 'Включён' : 'Выключен'}
               </label>
             </div>
           </div>
@@ -259,12 +260,12 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
   const patch = (id: number, body: object) =>
     call<Row>(`/api/admin/product/${id}`, { method: 'POST', body: JSON.stringify(body) }).then((r) => {
       setData((d) => (d ? { ...d, items: d.items.map((x) => (x.id === id ? r : x)) } : d))
-      flash('Sačuvano')
+      flash('Сохранено')
     })
   const addRule = () =>
     call<{ applied: number }>('/api/admin/rule', { method: 'POST', body: JSON.stringify(rule) })
       .then((r) => {
-        flash(`Pravilo sačuvano · primenjeno na ${r.applied}`)
+        flash(`Правило сохранено · применено к ${r.applied}`)
         setRule({ pattern: '', category: '', gender: '' })
         load()
       })
@@ -274,13 +275,13 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
     <div className="adm-body">
       {nocat && (
         <div className="rule-box">
-          <h3>Pravilo: naziv sadrži → kategorija</h3>
-          <p className="muted small">Važi i za buduće stvari. „Sakrij“ uklanja takve stvari iz feeda (parfemi, kuća…).</p>
+          <h3>Правило: название содержит → категория</h3>
+          <p className="muted small">Действует и для будущих вещей. «Скрыть» убирает такие вещи из ленты (парфюм, товары для дома…).</p>
           <div className="rule-row">
-            <input value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} placeholder="npr. parfum, jastuk, edp" />
+            <input value={rule.pattern} onChange={(e) => setRule({ ...rule, pattern: e.target.value })} placeholder="напр. parfum, jastuk, edp" />
             <select value={rule.category} onChange={(e) => setRule({ ...rule, category: e.target.value })}>
-              <option value="">Kategorija…</option>
-              <option value="hide">Sakrij</option>
+              <option value="">Категория…</option>
+              <option value="hide">Скрыть</option>
               {data?.cats.map((c) => (
                 <option key={c.k} value={c.k}>
                   {c.l}
@@ -288,21 +289,21 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
               ))}
             </select>
             <select value={rule.gender} onChange={(e) => setRule({ ...rule, gender: e.target.value })}>
-              <option value="">Pol: isti</option>
-              <option value="w">Žene</option>
-              <option value="m">Muškarci</option>
+              <option value="">Пол: как есть</option>
+              <option value="w">Женщины</option>
+              <option value="m">Мужчины</option>
               <option value="u">Unisex</option>
             </select>
             <button className="primary" onClick={addRule} disabled={rule.pattern.length < 3 || !rule.category}>
-              Sačuvaj
+              Сохранить
             </button>
           </div>
           {rules.length > 0 && (
             <div className="chips wrap">
               {rules.map((r) => (
                 <span key={r.id} className="chip">
-                  „{r.p}“ → {r.c === 'hide' ? 'sakrij' : data?.cats.find((c) => c.k === r.c)?.l ?? r.c}
-                  <button onClick={() => call(`/api/admin/rule/${r.id}`, { method: 'DELETE' }).then(load)} aria-label="Obriši">
+                  „{r.p}“ → {r.c === 'hide' ? 'скрыть' : data?.cats.find((c) => c.k === r.c)?.l ?? r.c}
+                  <button onClick={() => call(`/api/admin/rule/${r.id}`, { method: 'DELETE' }).then(load)} aria-label="Удалить">
                     <IconTrash size={14} />
                   </button>
                 </span>
@@ -314,13 +315,13 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
       <div className="adm-filters">
         <label className="search small">
           <IconSearch size={17} />
-          <input value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder="Naziv, brend ili šifra" />
+          <input value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder="Название, бренд или артикул" />
         </label>
         {!nocat && (
           <>
             <select value={cat} onChange={(e) => (setCat(e.target.value), setPage(1))}>
-              <option value="">Sve kategorije</option>
-              <option value="__none">Bez kategorije</option>
+              <option value="">Все категории</option>
+              <option value="__none">Без категории</option>
               {data?.cats.map((c) => (
                 <option key={c.k} value={c.k}>
                   {c.l}
@@ -328,11 +329,11 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
               ))}
             </select>
             <label className="chk">
-              <input type="checkbox" checked={hidden} onChange={(e) => (setHidden(e.target.checked), setPage(1))} /> Samo sakrivene
+              <input type="checkbox" checked={hidden} onChange={(e) => (setHidden(e.target.checked), setPage(1))} /> Только скрытые
             </label>
           </>
         )}
-        <span className="muted">{data?.total.toLocaleString('sr-RS')} stvari</span>
+        <span className="muted">{data?.total.toLocaleString('sr-RS')} вещей</span>
       </div>
       <div className="adm-list">
         {data?.items.map((r) => (
@@ -346,10 +347,10 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
               </div>
               <div className="muted small">
                 {r.sn} · {rsdShort(r.p)}
-                {r.o ? ` (−${r.d}%)` : ''} {r.hit && '· Hit'} {r.lock && '· ručno'}
+                {r.o ? ` (−${r.d}%)` : ''} {r.hit && '· Хит'} {r.lock && '· вручную'}
               </div>
             </div>
-            <select value={r.c} onChange={(e) => patch(r.id, { category: e.target.value })} aria-label="Kategorija">
+            <select value={r.c} onChange={(e) => patch(r.id, { category: e.target.value })} aria-label="Категория">
               <option value="">—</option>
               {data.cats.map((c) => (
                 <option key={c.k} value={c.k}>
@@ -357,19 +358,19 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
                 </option>
               ))}
             </select>
-            <select value={r.g} onChange={(e) => patch(r.id, { gender: e.target.value })} aria-label="Pol">
+            <select value={r.g} onChange={(e) => patch(r.id, { gender: e.target.value })} aria-label="Пол">
               <option value="">—</option>
-              <option value="w">Ž</option>
+              <option value="w">Ж</option>
               <option value="m">M</option>
               <option value="u">U</option>
             </select>
-            <select value={r.hl ? r.h : 'auto'} onChange={(e) => patch(r.id, { honest: e.target.value })} aria-label="Popust">
-              <option value="auto">Auto ({r.h === 'real' ? 'pravi' : r.h === 'fake' ? 'sumnjiv' : 'provera'})</option>
-              <option value="real">Pravi popust</option>
-              <option value="fake">Sumnjiv</option>
-              <option value="new">Bez oznake</option>
+            <select value={r.hl ? r.h : 'auto'} onChange={(e) => patch(r.id, { honest: e.target.value })} aria-label="Скидка">
+              <option value="auto">Авто ({r.h === 'real' ? 'настоящая' : r.h === 'fake' ? 'подозрительная' : 'проверяем'})</option>
+              <option value="real">Настоящая скидка</option>
+              <option value="fake">Подозрительная</option>
+              <option value="new">Без метки</option>
             </select>
-            <button className="ghost icon" onClick={() => patch(r.id, { hidden: !r.hid })} aria-label={r.hid ? 'Prikaži' : 'Sakrij'} title={r.hid ? 'Prikaži' : 'Sakrij'}>
+            <button className="ghost icon" onClick={() => patch(r.id, { hidden: !r.hid })} aria-label={r.hid ? 'Показать' : 'Скрыть'} title={r.hid ? 'Показать' : 'Скрыть'}>
               {r.hid ? <IconEyeOff size={19} /> : <IconEye size={19} />}
             </button>
           </div>
@@ -378,13 +379,13 @@ function Products({ flash, nocat = false }: { flash: (m: string) => void; nocat?
       {data && data.total > 40 && (
         <div className="pager">
           <button className="ghost" disabled={page === 1} onClick={() => setPage(page - 1)}>
-            ← Nazad
+            ← Назад
           </button>
           <span>
             {page} / {Math.ceil(data.total / 40)}
           </span>
           <button className="ghost" disabled={page * 40 >= data.total} onClick={() => setPage(page + 1)}>
-            Dalje →
+            Дальше →
           </button>
         </div>
       )}
@@ -398,26 +399,91 @@ function Health({ ov }: { ov: Overview }) {
   return (
     <div className="adm-body">
       <div className="adm-table">
-        <div className="tr">
-          <span>Sakupljanje cena</span>
-          <b>{h.running ? 'radi sada' : 'čeka'}</b>
+        <div className="tr kv">
+          <span>Сбор цен</span>
+          <b>{h.running ? 'идёт сейчас' : 'ждёт'}</b>
         </div>
-        <div className="tr">
-          <span>Sledeće sakupljanje</span>
+        <div className="tr kv">
+          <span>Следующий сбор</span>
           <b>{h.next_run || '—'}</b>
         </div>
-        <div className="tr">
-          <span>Disk</span>
+        <div className="tr kv">
+          <span>Диск</span>
           <b>
-            slobodno {h.disk_free_gb} od {h.disk_total_gb} GB
+            свободно {h.disk_free_gb} из {h.disk_total_gb} ГБ
           </b>
         </div>
       </div>
       <div className="disk">
         <i style={{ width: `${used * 100}%` }} className={used > 0.9 ? 'bad' : ''} />
       </div>
-      <h3>Poslednje greške servera</h3>
-      {h.errors.length === 0 ? <p className="muted">Nema grešaka.</p> : <pre className="errs">{h.errors.join('\n')}</pre>}
+      <h3>Последние ошибки сервера</h3>
+      {h.errors.length === 0 ? <p className="muted">Ошибок нет.</p> : <pre className="errs">{h.errors.join('\n')}</pre>}
     </div>
   )
+}
+
+function AiSettings({ flash }: { flash: (m: string) => void }) {
+  const [st, setSt] = useState<{ has_key: boolean; key_tail: string; model: string } | null>(null)
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState('')
+  const [test, setTest] = useState('')
+  const load = () =>
+    call<{ has_key: boolean; key_tail: string; model: string }>('/api/admin/settings').then((r) => {
+      setSt(r)
+      setModel(r.model)
+    })
+  useEffect(() => {
+    load()
+  }, [])
+  const save = () =>
+    call('/api/admin/settings', { method: 'POST', body: JSON.stringify({ ...(key ? { openrouter_key: key } : {}), ai_model: model }) }).then(() => {
+      setKey('')
+      flash('Сохранено')
+      load()
+    })
+  return (
+    <div className="adm-body">
+      <h3>ИИ-стилист (OpenRouter)</h3>
+      <div className="rule-box">
+        <p className="muted small">
+          {st?.has_key ? `Ключ введён (…${st.key_tail}). Образы собирает ИИ.` : 'Ключ не введён — образы собирают правила стиля и цвета.'} Ключ создаётся на openrouter.ai → Keys.
+        </p>
+        <div className="rule-row ai-row">
+          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={st?.has_key ? 'Новый ключ (пусто — оставить текущий)' : 'sk-or-v1-…'} autoComplete="off" />
+          <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="google/gemini-2.5-flash" />
+          <button className="primary" onClick={save}>
+            Сохранить
+          </button>
+          <button
+            className="ghost"
+            onClick={() => {
+              setTest('Проверяю…')
+              call<{ ok: boolean; msg: string }>('/api/admin/ai-test', { method: 'POST' }).then((r) => setTest(r.msg)).catch(() => setTest('Ошибка'))
+            }}
+          >
+            Проверить
+          </button>
+        </div>
+        {test && <p className="small">{test}</p>}
+        {st?.has_key && (
+          <button
+            className="ghost"
+            onClick={() => call('/api/admin/settings', { method: 'POST', body: JSON.stringify({ openrouter_key: '' }) }).then(() => (flash('Ключ удалён'), load()))}
+          >
+            Удалить ключ
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Human text for collector errors; the technical tail stays out of the way. */
+function errText(e: string): string {
+  if (/AdminShutdown|terminating connection/i.test(e)) return 'Сбор был прерван обновлением сайта. Следующий сбор пройдёт нормально — или нажми «Собрать».'
+  if (/timed out|timeout|ConnectError|ConnectTimeout/i.test(e)) return 'Сайт магазина не ответил вовремя. Попробуем при следующем сборе.'
+  if (/403|429|blocked/i.test(e)) return 'Магазин временно ограничил доступ. Попробуем при следующем сборе.'
+  if (/unavailable/i.test(e)) return 'Не удалось получить каталог магазина. Попробуем при следующем сборе.'
+  return 'Ошибка сбора: ' + e.split('\n')[0].replace(/\[SQL:.*$/s, '').slice(0, 140)
 }

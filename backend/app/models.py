@@ -99,3 +99,17 @@ class Rule(Base):
     category: Mapped[str] = mapped_column(String(20))
     gender: Mapped[str] = mapped_column(String(1), default="")
     created: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class Setting(Base):
+    __tablename__ = "settings"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+
+
+class LookCache(Base):
+    """AI looks prepared for a day / style / size / budget."""
+    __tablename__ = "look_cache"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    data: Mapped[list] = mapped_column(JSON, default=list)
+    created: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

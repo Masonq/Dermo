@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, Header, HTTPException, Query
@@ -457,64 +458,154 @@ def foryou(body: dict = Body(...)):
         return {"items": [_card(p, stores[p.store_id], mine) for p in out]}
 
 
-TOPS = ["majice", "kosulje", "dzemperi", "duksevi"]
-BOTTOMS = ["farmerke", "pantalone", "suknje", "sortsevi"]
-SHOES = ["patike", "cipele", "cizme", "sandale"]
+# ---------------------------------------------------------------- outfit builder
+
+from . import styling  # noqa: E402
+from .models import LookCache, Setting  # noqa: E402
 
 
-@app.get("/api/outfit")
-def outfit(g: str = "w", letter: str = "", shoe: str = "", waist: str = "", budget: int = 8000, seed: int = 0):
-    """A full look (top + bottom + shoes, a jacket if it fits) from sale items in your size, within budget."""
+def _setting(s, key: str, default: str = "") -> str:
+    row = s.get(Setting, key)
+    return row.value if row and row.value else default
+
+
+def _season_skip() -> tuple[set, str]:
+    month = datetime.utcnow().month
+    if month in (11, 12, 1, 2, 3):
+        return {"sortsevi", "sandale", "kupaci"}, r"bez rukava|kratk\w* rukav|lanen|sorts|bermud|japank"
+    if month in (6, 7, 8):
+        return {"cizme"}, r"pufer|puffer|perj|vun|kasmir|kaput|zimsk"
+    return set(), ""
+
+
+def _pools(s, style: dict, w: list, budget: float) -> dict[str, list]:
+    from .normalize import fold
+
+    skip, skip_rx = _season_skip()
+    pools = {}
+    for slot, rule in style["slots"].items():
+        cats = [c for c in rule[0] if c not in skip]
+        if not cats:
+            continue
+        rows = s.scalars(select(Product).where(*w, Product.category.in_(cats), Product.image != "", Product.price <= budget * 0.7)
+                         .order_by(Product.discount.desc()).limit(220)).all()
+        cand = []
+        for p in rows:
+            if skip_rx and re.search(skip_rx, fold(p.title)):
+                continue
+            f = styling.match(p, rule)
+            if f > 0:
+                cand.append((p, f * (1 + p.discount / 250)))
+        cand.sort(key=lambda x: -x[1])
+        pools[slot] = cand[:40]
+    return pools
+
+
+def _look_out(style: dict, look: dict, stores, mine, name="", why="", ai=False) -> dict:
+    items = [(sl, look[sl][0] if isinstance(look[sl], tuple) else look[sl]) for sl in styling.SLOT_ORDER if sl in look]
+    prods = [p for _, p in items]
+    if not name:
+        name, why = styling.look_name(style, prods)
+    return {
+        "style": style["k"], "name": name, "why": why, "ai": ai,
+        "items": [{"slot": sl, "label": styling.SLOT_LABEL[sl], **_card(p, stores[p.store_id], mine)} for sl, p in items],
+        "total": round(sum(p.price for p in prods)),
+        "saved": round(sum((p.old_price or p.price) - p.price for p in prods)),
+    }
+
+
+@app.get("/api/styles")
+def styles(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
+    """Style cards for the outfit builder, with a cover photo that fits the style."""
+    out = []
+    with session() as s:
+        w, _, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
+        used: set[int] = set()
+        for st in styling.styles_for(g):
+            cover = None
+            # the most telling piece of the style (jacket/top first), never the same photo twice
+            for slot in ("outer", "top", "dress", "bottom", "shoes"):
+                rule = st["slots"].get(slot)
+                if not rule:
+                    continue
+                rows = s.scalars(select(Product).where(*w, Product.category.in_(rule[0]), Product.image != "")
+                                 .order_by(Product.discount.desc()).limit(200)).all()
+                best = [p for p in rows if p.id not in used and styling.match(p, rule) >= 2]
+                if best:
+                    cover = best[0]
+                    break
+            if cover:
+                used.add(cover.id)
+            out.append({"k": st["k"], "n": st["n"], "d": st["d"], "i": _img(cover.image) if cover else "",
+                        "f": bool(cover and stores[cover.store_id].slug in CONTAIN)})
+    return out
+
+
+@app.post("/api/look")
+def look(body: dict = Body(...)):
     import random
 
-    rnd = random.Random(seed)
-    month = datetime.utcnow().month
-    winter = month in (11, 12, 1, 2, 3)
-    skip = {"sortsevi", "sandale"} if winter else {"cizme"}
+    g = body.get("g") if body.get("g") in ("w", "m") else "w"
+    style = styling.BY_KEY.get(str(body.get("style", ""))) or styling.styles_for(g)[0]
+    budget = max(2000, min(60000, int(body.get("budget") or 8000)))
+    seed = int(body.get("seed") or 0)
+    letter, shoe, waist = str(body.get("letter", "")), str(body.get("shoe", "")), str(body.get("waist", ""))
+    locked_ids = {k: int(v) for k, v in (body.get("locked") or {}).items() if k in styling.SLOT_LABEL and str(v).isdigit()}
+    current = {k: int(v) for k, v in (body.get("current") or {}).items() if k in styling.SLOT_LABEL and str(v).isdigit()}
+    swap = body.get("swap") if body.get("swap") in styling.SLOT_LABEL else None
+    rnd = random.Random(seed * 7919 + budget)
     with session() as s:
         w, mine, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
+        pools = _pools(s, style, w, budget)
+        winter = datetime.utcnow().month in (11, 12, 1, 2, 3)
 
-        def pool(cats):
-            cats = [c for c in cats if c not in skip]
-            return s.scalars(select(Product).where(*w, Product.category.in_(cats), Product.image != "",
-                                                   Product.price <= budget).order_by(Product.discount.desc()).limit(80)).all()
+        def prod(i):
+            p = s.get(Product, i)
+            return (p, 1.0) if p and p.active and p.on_sale else None
 
-        tops, bottoms, shoes_, outers = pool(TOPS), pool(BOTTOMS), pool(SHOES), pool(["jakne"])
-        dresses = pool(["haljine"]) if g == "w" else []
-        best, best_score = None, -1.0
-        for _ in range(400):
-            look = []
-            if dresses and rnd.random() < 0.3:
-                look.append(rnd.choice(dresses))
+        # replace one piece, keep the rest
+        if swap and current:
+            keep = {k: prod(v) for k, v in current.items() if k != swap}
+            keep = {k: v for k, v in keep.items() if v}
+            rest = budget - sum(v[0].price for v in keep.values())
+            others = [p.color for p, _ in keep.values()]
+            cands = [(p, f) for p, f in pools.get(swap, []) if p.id != current.get(swap) and p.price <= rest]
+            if not cands:
+                return {"error": "Nema druge stvari koja se uklapa u budžet."}
+            scored = sorted(cands, key=lambda x: -(x[1] + styling.harmony(others + [x[0].color], style) * 1.5))[:6]
+            keep[swap] = rnd.choice(scored)
+            return _look_out(style, keep, stores, mine)
+
+        locked = {k: v for k, v in ((k, prod(i)) for k, i in locked_ids.items()) if v}
+        want_dress = "dress" in style["slots"] and g == "w" and not ({"top", "bottom"} & set(locked)) and (
+            "dress" in locked or rnd.random() < 0.35)
+
+        # AI stylist: a few looks per day / style / size / budget, prepared once and reused
+        key = _setting(s, "openrouter_key")
+        if key and not locked:
+            ck = styling.today_key(g, style["k"], budget, letter, shoe, waist)
+            cache = s.get(LookCache, ck)
+            if cache is None:
+                try:
+                    looks = styling.ai_looks(key, _setting(s, "ai_model", "google/gemini-2.5-flash"), style, g, budget, pools)
+                    s.merge(LookCache(key=ck, data=looks))
+                except Exception as e:  # noqa: BLE001  (a failed call is not cached: next request tries again)
+                    print("ai stylist failed:", e, flush=True)
+                    looks = []
             else:
-                if not tops or not bottoms:
-                    continue
-                look += [rnd.choice(tops), rnd.choice(bottoms)]
-            if shoes_:
-                look.append(rnd.choice(shoes_))
-            if outers and (winter or rnd.random() < 0.4):
-                look.append(rnd.choice(outers))
-            total = sum(p.price for p in look)
-            if total > budget:
-                # drop the jacket before giving up on this look
-                if len(look) == 4 and total - look[-1].price <= budget:
-                    look = look[:-1]
-                    total = sum(p.price for p in look)
-                else:
-                    continue
-            saved = sum((p.old_price or p.price) - p.price for p in look)
-            score = saved + len(look) * 1500 + rnd.random() * 500 + (total / budget) * 800
-            if score > best_score:
-                best, best_score = look, score
+                looks = cache.data or []
+            if looks and seed < len(looks) * 2:
+                lk = looks[seed % len(looks)]
+                items = {sl: prod(pid) for sl, pid in lk["items"].items()}
+                if all(items.values()):
+                    return _look_out(style, items, stores, mine, lk.get("name", ""), lk.get("why", ""), ai=True)
+
+        best = styling.compose(pools, style, budget, rnd, locked, winter, want_dress)
+        if not best and want_dress:
+            best = styling.compose(pools, style, budget, rnd, locked, winter, False)
         if not best:
-            return {"items": [], "total": 0, "saved": 0}
-        order = {c: i for i, c in enumerate(["jakne"] + TOPS + ["haljine"] + BOTTOMS + SHOES)}
-        best.sort(key=lambda p: order.get(p.category, 50))
-        return {
-            "items": [_card(p, stores[p.store_id], mine) for p in best],
-            "total": round(sum(p.price for p in best)),
-            "saved": round(sum((p.old_price or p.price) - p.price for p in best)),
-        }
+            return {"error": "Za ovaj stil i budžet trenutno nema dovoljno stvari u tvojoj veličini."}
+        return _look_out(style, best, stores, mine)
 
 
 @app.get("/api/share/{pid}.png")
@@ -750,3 +841,47 @@ def admin_rule_delete(rid: int, x_admin: str = Header("")):
         if r:
             s.delete(r)
     return {"ok": True}
+
+
+@app.get("/api/admin/settings")
+def admin_settings(x_admin: str = Header("")):
+    _admin(x_admin)
+    with session() as s:
+        k = _setting(s, "openrouter_key")
+        return {"has_key": bool(k), "key_tail": k[-4:] if k else "", "model": _setting(s, "ai_model", "google/gemini-2.5-flash")}
+
+
+@app.post("/api/admin/settings")
+def admin_settings_save(body: dict = Body(...), x_admin: str = Header("")):
+    _admin(x_admin)
+    with session() as s:
+        for k in ("openrouter_key", "ai_model"):
+            if k in body:
+                v = str(body[k]).strip()
+                row = s.get(Setting, k)
+                if row:
+                    row.value = v
+                else:
+                    s.add(Setting(key=k, value=v))
+        s.execute(LookCache.__table__.delete())  # new key or model: prepare looks again
+    return {"ok": True}
+
+
+@app.post("/api/admin/ai-test")
+def admin_ai_test(x_admin: str = Header("")):
+    _admin(x_admin)
+    import httpx
+
+    with session() as s:
+        key, model = _setting(s, "openrouter_key"), _setting(s, "ai_model", "google/gemini-2.5-flash")
+    if not key:
+        return {"ok": False, "msg": "Ključ nije unet"}
+    try:
+        r = httpx.post("https://openrouter.ai/api/v1/chat/completions", timeout=30,
+                       headers={"Authorization": f"Bearer {key}"},
+                       json={"model": model, "messages": [{"role": "user", "content": "Reci samo: radi"}], "max_tokens": 5})
+        if r.status_code != 200:
+            return {"ok": False, "msg": f"OpenRouter: {r.status_code} {r.text[:160]}"}
+        return {"ok": True, "msg": "Stilista radi: " + r.json()["choices"][0]["message"]["content"][:40]}
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "msg": str(e)[:160]}

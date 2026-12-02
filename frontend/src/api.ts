@@ -23,6 +23,9 @@ export type Card = {
 
 export type Trend = { k: string; n: string; d: string; c: number; i: string[] }
 
+export type StyleCard = { k: string; n: string; d: string; i: string; f?: boolean }
+export type Look = { style: string; name: string; why: string; ai: boolean; items: (Card & { slot: string; label: string })[]; total: number; saved: number }
+
 export type StoreInfo = { slug: string; name: string; url: string; color: string; sale: number; ok: boolean | null }
 export type Meta = {
   stores: StoreInfo[]
@@ -61,7 +64,12 @@ export const api = {
   trends: (q: URLSearchParams) => get<Trend[]>('/api/trends?' + q.toString()),
   pulse: (q: URLSearchParams) => get<{ new: number; hits: number; drop: Card | null }>('/api/pulse?' + q.toString()),
   trending: (q: URLSearchParams) => get<Card[]>('/api/trending?' + q.toString()),
-  outfit: (q: URLSearchParams) => get<{ items: Card[]; total: number; saved: number }>('/api/outfit?' + q.toString()),
+  styles: (q: URLSearchParams) => get<StyleCard[]>('/api/styles?' + q.toString()),
+  look: (body: object) =>
+    fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => {
+      if (!r.ok) throw new Error(String(r.status))
+      return r.json() as Promise<Look | { error: string }>
+    }),
   foryou: (body: object) =>
     fetch('/api/foryou', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => {
       if (!r.ok) throw new Error(String(r.status))
