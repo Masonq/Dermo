@@ -419,6 +419,10 @@ export default function Feed({ shelf }: { shelf: string }) {
               onChange={(e) => setQ(e.target.value)}
               placeholder="Traži: patike, Nike, kaput…"
               enterKeyHint="search"
+              type="search"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
               aria-label="Pretraga"
             />
             {q && (
