@@ -27,7 +27,7 @@ export default function Swipe() {
   const [pulse, setPulse] = useState<'' | 'like' | 'nope'>('')
   const deckEl = useRef<HTMLDivElement>(null)
   const topEl = useRef<HTMLDivElement>(null)
-  const g = useRef({ x: 0, y: 0, t: 0, dx: 0, dy: 0, on: false, moved: false, busy: false })
+  const g = useRef({ x: 0, y: 0, t: 0, dx: 0, dy: 0, on: false, moved: false, busy: false, pts: [] as [number, number][] })
   const busy = useRef(false)
 
   const fetchMore = useCallback(
@@ -166,24 +166,36 @@ export default function Swipe() {
   const onDown = (e: React.PointerEvent) => {
     if (g.current.busy) return
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    g.current = { ...g.current, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, on: true, moved: false }
+    g.current = { ...g.current, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, on: true, moved: false, pts: [[Date.now(), e.clientX]] }
   }
   const onMove = (e: React.PointerEvent) => {
     const s = g.current
     if (!s.on) return
     s.dx = e.clientX - s.x
-    s.dy = (e.clientY - s.y) * 0.35
+    s.dy = Math.max(-40, Math.min(40, (e.clientY - s.y) * 0.15)) // a swipe is sideways: the card barely moves up/down
+    s.pts.push([Date.now(), e.clientX])
+    if (s.pts.length > 8) s.pts.shift()
     if (Math.abs(s.dx) > 6 || Math.abs(s.dy) > 6) s.moved = true
     paint(s.dx, s.dy, '')
+  }
+  // where the finger was going in the last ~100 ms decides a flick, not the average of the whole drag
+  const release = (cancel: boolean) => {
+    const s = g.current
+    const now = Date.now()
+    const recent = s.pts.filter(([t]) => now - t < 110)
+    const [t0, x0] = recent[0] ?? s.pts[0] ?? [now, s.x + s.dx]
+    const v = (s.x + s.dx - x0) / Math.max(16, now - t0) // px per ms
+    const far = Math.min(window.innerWidth, 560) * 0.24
+    if (s.dx > far || (v > 0.3 && s.dx > 24)) return decide(true), true
+    if (s.dx < -far || (v < -0.3 && s.dx < -24)) return decide(false), true
+    if (cancel) paint(0, 0, 'back')
+    return false
   }
   const onUp = (e: React.PointerEvent) => {
     const s = g.current
     if (!s.on) return
     s.on = false
-    const dt = Math.max(1, Date.now() - s.t)
-    const v = s.dx / dt // px per ms
-    if (s.dx > 110 || (v > 0.55 && s.dx > 40)) return decide(true, (e.clientY - s.y) / dt)
-    if (s.dx < -110 || (v < -0.55 && s.dx < -40)) return decide(false, (e.clientY - s.y) / dt)
+    if (release(false)) return
     paint(0, 0, 'back')
     if (!s.moved && top) {
       // tap: left / right side of the photo flips photos, the text opens the item
@@ -242,7 +254,7 @@ export default function Swipe() {
                 onPointerDown={isTop ? onDown : undefined}
                 onPointerMove={isTop ? onMove : undefined}
                 onPointerUp={isTop ? onUp : undefined}
-                onPointerCancel={isTop ? () => ((g.current.on = false), paint(0, 0, 'back')) : undefined}
+                onPointerCancel={isTop ? () => { if (g.current.on) { g.current.on = false; release(true) } } : undefined}
               >
                 <div className={'sw-ph' + (c.fit ? ' contain st-' + c.s : '')}>
                   <img src={src} alt={c.t} draggable={false} style={focus(c)} />
