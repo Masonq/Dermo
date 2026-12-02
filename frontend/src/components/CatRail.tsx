@@ -1,10 +1,11 @@
-import { IconCheck, IconChevronLeft, IconChevronRight, IconLayoutGrid } from '@tabler/icons-react'
+import { IconChevronLeft, IconChevronRight, IconLayoutGrid } from '@tabler/icons-react'
+import CatIcon from './CatIcon'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 
 type Cat = { k: string; l: string; n: number; i: string; f?: boolean }
 
-/** Category tiles with a real photo: the best deal of each category in the visitor's size. */
+/** Category chips: icon, name and how many deals there are in the visitor's size. */
 export default function CatRail({ base, selected, onChange }: { base: URLSearchParams; selected: string[]; onChange: (v: string[]) => void }) {
   const [data, setData] = useState<{ total: number; cover: string; cats: Cat[] } | null>(null)
   const row = useRef<HTMLDivElement>(null)
@@ -42,11 +43,8 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
     return (
       <div className="cats">
         <div className="cats-row">
-          {Array.from({ length: 7 }).map((_, i) => (
-            <div className="cat sk" key={i}>
-              <div className="cat-ph" />
-              <div className="line w60" />
-            </div>
+          {[96, 120, 104, 136, 112, 128].map((w, i) => (
+            <span className="cchip sk" key={i} style={{ width: w }} />
           ))}
         </div>
       </div>
@@ -58,28 +56,22 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
         <IconChevronLeft size={20} />
       </button>
       <div className="cats-row" ref={row} onScroll={measure}>
-        <button className={'cat' + (selected.length === 0 ? ' on' : '')} onClick={() => onChange([])}>
-          <span className="cat-ph all">
-            <IconLayoutGrid size={26} stroke={1.8} />
-            <b>Sve</b>
-            <span className="cat-n">{data.total.toLocaleString('sr-RS')}</span>
+        <button className={'cchip' + (selected.length === 0 ? ' on' : '')} onClick={() => onChange([])} aria-pressed={selected.length === 0}>
+          <span className="cc-ic">
+            <IconLayoutGrid size={19} stroke={1.8} />
           </span>
-          <span className="cat-l">Sve ponude</span>
+          <b>Sve</b>
+          <small>{data.total.toLocaleString('sr-RS')}</small>
         </button>
         {data.cats.map((c, i) => {
           const on = selected.includes(c.k)
           return (
-            <button key={c.k} className={'cat' + (on ? ' on' : '')} onClick={() => toggle(c.k)} style={{ ['--i' as string]: i }} aria-pressed={on}>
-              <span className={'cat-ph' + (c.f ? ' contain' : '')}>
-                {c.i && <img src={c.i} alt="" loading="lazy" />}
-                {on && (
-                  <i className="cat-ok">
-                    <IconCheck size={14} stroke={3} />
-                  </i>
-                )}
-                <span className="cat-n">{c.n.toLocaleString('sr-RS')}</span>
+            <button key={c.k} className={'cchip' + (on ? ' on' : '')} onClick={() => toggle(c.k)} style={{ ['--i' as string]: i }} aria-pressed={on}>
+              <span className="cc-ic">
+                <CatIcon k={c.k} />
               </span>
-              <span className="cat-l">{c.l}</span>
+              <b>{c.l}</b>
+              <small>{c.n.toLocaleString('sr-RS')}</small>
             </button>
           )
         })}
