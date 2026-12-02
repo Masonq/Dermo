@@ -279,8 +279,11 @@ def main():
     (REPORTS / name).write_text(json.dumps({"at": datetime.utcnow().isoformat(), "stores": reps}, ensure_ascii=False, indent=1))
     from . import crossshop
 
+    from . import quality
+
     with session() as s:
         crossshop.mark(s)
+        quality.compute_all(s)
 
 
 if __name__ == "__main__":

@@ -117,16 +117,9 @@ def popularity(s) -> dict[int, float]:
 
 
 def score(p: Product, t: dict, pop: dict, now: datetime, rnd: random.Random) -> float:
-    # the deal itself
-    sc = (p.discount or 0) / 100 * 0.7
-    sc += 0.3 if p.hit else 0
+    # the deal itself: quality score (real discount, money saved, brand, season, freshness — quality.py)
+    sc = (p.q or 0) * 0.9
     sc += 0.45 * pop.get(p.id, 0)
-    if p.sale_since and p.sale_since > now - timedelta(hours=48):
-        sc += 0.2
-    if p.honest == "real":
-        sc += 0.12
-    elif p.honest == "fake":
-        sc -= 0.35
     # the person
     sc += 1.3 * t["b"].get((p.brand or "").lower(), 0)
     sc += 1.1 * t["c"].get(p.category, 0)
@@ -156,7 +149,7 @@ def rank(items: list[Product], t: dict, pop: dict, per: int, seed: str, swipe: b
         pool = [p for p in pool if p.id not in t["swiped"] and title_key(p.brand, p.title) not in t["swiped_titles"]]
     scored = sorted(pool, key=lambda p: -score(p, t, pop, now, rnd))
     # discovery: every 6th slot goes to a strong deal the person hasn't shown interest in yet
-    discover = [p for p in sorted(pool, key=lambda p: -((p.discount or 0) + 30 * pop.get(p.id, 0)))
+    discover = [p for p in sorted(pool, key=lambda p: -((p.q or 0) + 0.5 * pop.get(p.id, 0)))
                 if t["c"].get(p.category, 0) <= 0.15 and p.id not in t["touched"]][:60]
     rnd.shuffle(discover)
     out, used, per_bc, per_c_run = [], set(), defaultdict(int), []

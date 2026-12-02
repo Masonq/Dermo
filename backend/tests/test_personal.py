@@ -13,7 +13,7 @@ def _items():
     out = []
     for i in range(40):
         cat = ["duksevi", "pantalone", "patike", "jakne"][i % 4]
-        out.append(P(id=i, title="T%d" % i, brand="B%d" % (i % 5), category=cat, color="crna", store_id=1, trends="", price=3000,
+        out.append(P(id=i, title="T%d" % i, brand="B%d" % (i % 5), category=cat, color="crna", store_id=1, trends="", price=3000, q=0.8,
                      discount=30, hit=False, sale_since=None, honest="new"))
     return out
 

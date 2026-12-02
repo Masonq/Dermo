@@ -140,7 +140,7 @@ def meta():
 
 
 def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0, honest=0, q="",
-           letter="", shoe="", waist="", shelf="", trend="", hit=0):
+           letter="", shoe="", waist="", shelf="", trend="", hit=0, curated=False):
     stores = _stores(s)
     by_slug = {x.slug: x.id for x in stores.values()}
     w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.hidden.is_not(True), Product.xdup.is_not(True), Product.category != "", Product.category != "nemoda"]
@@ -148,6 +148,10 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
         w.append(Product.trends.like(f"% {trend} %"))
     if hit:
         w.append(Product.hit.is_(True))
+    if curated:  # the personal feed: only real catches, not everything a shop marked down
+        from .quality import CURATED_MIN
+
+        w.append(Product.q >= CURATED_MIN)
     if g in ("w", "m"):
         w.append(Product.gender.in_([g, "u", ""]))
     if cat:
@@ -208,7 +212,8 @@ def feed(
         w, mine, stores = _where(s, g, cat, store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf,
                                  trend, hit)
         order = {
-            "top": [Product.discount.desc(), Product.id.desc()],
+            "top": [Product.q.desc().nullslast(), Product.discount.desc(), Product.id.desc()],
+            "disc": [Product.discount.desc(), Product.id.desc()],
             "cheap": [Product.price.asc()],
             "new": [Product.sale_since.desc().nullslast(), Product.discount.desc()],
             "exp": [Product.price.desc()],
@@ -451,11 +456,13 @@ def foryou(request: Request, body: dict = Body(...)):
     f = {k: str(body.get(k) or "") for k in ("cat", "store", "brand", "color", "q", "trend")}
     num = {k: int(body.get(k) or 0) for k in ("pmin", "pmax", "disc", "honest", "hit")}
     with session() as s:
+        # curated unless the person is looking for something specific (search, category, shop, brand)
+        curated = not any(f[k] for k in ("cat", "store", "brand", "q"))
         w, mine, stores = _where(s, g, letter=str(body.get("letter", "")), shoe=str(body.get("shoe", "")),
-                                 waist=str(body.get("waist", "")), **f, **num)
+                                 waist=str(body.get("waist", "")), curated=curated, **f, **num)
         if ex:
             w.append(Product.id.not_in(ex))
-        pool = s.scalars(select(Product).where(*w).order_by(Product.discount.desc(), Product.id.desc()).limit(2500)).all()
+        pool = s.scalars(select(Product).where(*w).order_by(Product.q.desc().nullslast(), Product.id.desc()).limit(2500)).all()
         t = personal.taste(s, visitor)
         pop = personal.popularity(s)
         swipe = bool(body.get("swipe"))

@@ -28,6 +28,10 @@ def main() -> None:
 
     with session() as s:
         print(f"same item in several shops, shown once: {crossshop.mark(s)}")
+    from . import quality
+
+    with session() as s:
+        print(f"deal quality updated: {quality.compute_all(s)}")
 
 
 if __name__ == "__main__":

@@ -47,7 +47,8 @@ export const FILTER_KEYS = [
   "hit",
 ] as const;
 const SORTS: [string, string][] = [
-  ["top", "Najveći popust"],
+  ["top", "Najbolje ponude"],
+  ["disc", "Najveći popust"],
   ["new", "Najnovije"],
   ["cheap", "Najjeftinije"],
   ["exp", "Najskuplje"],
