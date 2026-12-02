@@ -88,7 +88,6 @@ export default function Outfit() {
   const [toast, setToast] = useState('')
   const [locked, setLocked] = useState<Record<string, number>>(k0?.locked ?? {})
   const [sheet, setSheet] = useState<number | null>(null)
-  const [dx, setDx] = useState(0)
   const seed = useRef(k0?.seed ?? 0)
   const restoredRef = useRef(!!k0?.hist.length)
   const req = useRef(0)
@@ -223,33 +222,56 @@ export default function Outfit() {
     return () => window.removeEventListener('keydown', k)
   })
 
-  // swipe between looks
-  const drag = useRef({ x: 0, y: 0, on: false, moved: false, axis: '' })
+  // swipe between looks: the board follows the finger (written straight to the DOM), flies out, next look builds in
+  const boardEl = useRef<HTMLDivElement>(null)
+  const drag = useRef({ x: 0, y: 0, t: 0, dx: 0, on: false, moved: false, axis: '', id: 0 })
+  const paintBoard = (dx: number, mode: '' | 'back' | 'out') => {
+    const el = boardEl.current
+    if (!el) return
+    el.style.animation = 'none'
+    el.style.transition = mode === 'back' ? 'transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s' : mode === 'out' ? 'transform 0.26s cubic-bezier(0.4, 0, 1, 1), opacity 0.26s' : 'none'
+    el.style.transform = dx ? `translate3d(${dx}px, 0, 0) rotate(${dx / 45}deg)` : ''
+    el.style.opacity = mode === 'out' ? '0' : String(1 - Math.min(0.35, Math.abs(dx) / 900))
+  }
+  // a look that could not be loaded: bring the old board back
+  useEffect(() => {
+    const el = boardEl.current
+    if (!busy && el && el.style.opacity === '0') paintBoard(0, 'back')
+  }, [busy, hi]) // eslint-disable-line react-hooks/exhaustive-deps
   const onDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    drag.current = { x: e.clientX, y: e.clientY, on: true, moved: false, axis: '' }
+    if ((e.pointerType === 'mouse' && e.button !== 0) || busy) return
+    drag.current = { x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, on: true, moved: false, axis: '', id: e.pointerId }
   }
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d.on) return
     const mx = e.clientX - d.x
     const my = e.clientY - d.y
-    if (!d.axis && Math.hypot(mx, my) > 8) d.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'
-    if (d.axis === 'x') {
-      d.moved = true
-      setDx(mx)
+    if (!d.axis && Math.hypot(mx, my) > 7) {
+      d.axis = Math.abs(mx) > Math.abs(my) * 0.8 ? 'x' : 'y'
+      if (d.axis === 'x') (e.currentTarget as HTMLElement).setPointerCapture(d.id)
     }
+    if (d.axis !== 'x') return
+    d.moved = true
+    // nothing before the first look: resist
+    d.dx = mx > 0 && hi <= 0 ? mx * 0.25 : mx
+    paintBoard(d.dx, '')
   }
-  const onUp = (e: React.PointerEvent) => {
+  const onUp = () => {
     const d = drag.current
     if (!d.on) return
     d.on = false
-    const mx = e.clientX - d.x
-    setDx(0)
-    if (d.axis === 'x') {
-      if (mx < -70) next()
-      else if (mx > 70) prev()
-    }
+    if (d.axis !== 'x') return
+    const v = d.dx / Math.max(1, Date.now() - d.t)
+    const w = boardEl.current?.offsetWidth ?? 360
+    if (d.dx < -80 || (v < -0.45 && d.dx < -25)) {
+      paintBoard(-w * 1.2, 'out')
+      setTimeout(next, 200)
+    } else if (hi > 0 && (d.dx > 80 || (v > 0.45 && d.dx > 25))) {
+      paintBoard(w * 1.2, 'out')
+      setTimeout(prev, 200)
+    } else paintBoard(0, 'back')
+    setTimeout(() => (d.moved = false), 50)
   }
 
   const allSaved = !!look?.items.length && look.items.every((c) => favs.some((f) => f.id === c.id))
@@ -347,15 +369,15 @@ export default function Outfit() {
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
-        onPointerCancel={() => ((drag.current.on = false), setDx(0))}
+        onPointerCancel={() => ((drag.current.on = false), paintBoard(0, 'back'))}
       >
         {look ? (
           <div
             key={hi + ':' + look.items.map((c) => c.id).join(',')}
             className={
-              'board n' + look.items.length + (fresh === hi ? ' build' : dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '') + (dx ? ' drag' : '')
+              'board n' + look.items.length + (fresh === hi ? ' build' : dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '')
             }
-            style={dx ? { transform: `translateX(${dx * 0.6}px) rotate(${dx / 70}deg)` } : undefined}
+            ref={boardEl}
           >
             {look.items.map((c, i) => (
               <button
