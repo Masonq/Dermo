@@ -34,7 +34,7 @@ export default function QuickView({ c, onClose }: { c: Card; onClose: () => void
         <div className="grab" />
         <div className={'qv-imgs' + (c.fit ? ' contain' : '')}>
           {imgs.slice(0, 6).map((src, i) => (
-            <img key={src + i} src={src} alt="" loading={i ? 'lazy' : 'eager'} style={focus(c)} />
+            <img key={src + i} src={src} alt="" draggable={false} loading={i ? 'lazy' : 'eager'} style={focus(c)} />
           ))}
         </div>
         <div className="qv-body">

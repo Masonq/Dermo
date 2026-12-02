@@ -105,6 +105,7 @@ function ProductCard({
   const clearLong = () => {
     if (gest.current.t) clearTimeout(gest.current.t);
     gest.current.t = 0;
+    self.current?.classList.remove("pressing");
   };
   return (
     <>
@@ -116,7 +117,8 @@ function ProductCard({
           ["--i" as string]: Math.min(i, 12),
           ["--ar" as string]: varied ? RATIOS[c.id % RATIOS.length] : "3 / 4",
         }}
-        onContextMenu={(e) => gest.current.touch && e.preventDefault()}
+        onContextMenu={(e) => e.preventDefault()}
+        draggable={false}
         onPointerDown={(e) => {
           const g = gest.current;
           g.touch = e.pointerType !== "mouse";
@@ -125,7 +127,12 @@ function ProductCard({
           g.y = e.clientY;
           if (!g.touch) return;
           clearLong();
+          // the card sinks a little while you hold it, like an app icon
+          const el = self.current;
+          setTimeout(() => g.t && el?.classList.add("pressing"), 120);
           g.t = setTimeout(() => {
+            g.t = 0;
+            el?.classList.remove("pressing");
             g.long = true;
             navigator.vibrate?.(12);
             setQuick(true);
