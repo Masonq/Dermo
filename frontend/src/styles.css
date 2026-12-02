@@ -438,7 +438,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 /* stories */
 .stories { display: flex; gap: 14px; overflow-x: auto; margin: 18px -16px 0; padding: 4px 16px 6px; scrollbar-width: none; scroll-padding-inline: 16px; scroll-snap-type: x proximity; }
 .stories::-webkit-scrollbar { display: none; }
-.story { flex: 0 0 auto; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; animation: rise 0.45s var(--ease) both; animation-delay: calc(var(--i, 0) * 30ms); }
+.story { flex: 0 0 auto; width: 74px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; animation: fadeonly 0.35s ease both; }
 .story .ring { width: 70px; height: 70px; border-radius: 50%; padding: 3px; background: conic-gradient(from 210deg, #ff3b1f, #ff9a1f, #d9ff3f, #ff3b8a, #ff3b1f); transition: transform 0.2s var(--ease); }
 .story.seen .ring { background: var(--line2); }
 .story.on .ring { background: var(--ink); }
@@ -447,6 +447,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 .story .face img { width: 100%; height: 100%; object-fit: cover; }
 .st-l { width: 100%; font-size: 12px; font-weight: 650; text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .story.sk .ring { background: var(--ph); animation: shimmer 1.4s linear infinite; }
+.story.sk .line { display: block; width: 60%; height: 10px; margin: 2px 0 2.4px; border-radius: 5px; background: var(--ph); } /* same height as the label: nothing moves when stories load */
 
 /* modes */
 .modes { display: flex; gap: 4px; margin-top: 16px; padding: 4px; border-radius: 16px; background: var(--card2); }
@@ -1001,7 +1002,8 @@ img.broken { visibility: hidden; }
 }
 
 /* category chips */
-.cchip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 16px 0 6px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); white-space: nowrap; scroll-snap-align: start; transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.15s var(--ease); animation: rise 0.4s var(--ease) backwards; animation-delay: calc(var(--i, 0) * 20ms); }
+.cchip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; height: 50px; padding: 0 16px 0 6px; border-radius: 999px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); white-space: nowrap; scroll-snap-align: start; transition: background 0.2s, color 0.2s, box-shadow 0.2s, transform 0.15s var(--ease); animation: fadeonly 0.3s ease backwards; }
+@keyframes fadeonly { from { opacity: 0; } }
 .cchip:active { transform: scale(0.96); }
 .cc-ic { width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--card2); color: var(--lime); transition: background 0.2s, color 0.2s; }
 .cchip b { font-size: 14.5px; font-weight: 750; line-height: 1; }
@@ -1191,7 +1193,7 @@ input[type='search']::-webkit-search-cancel-button, input[type='search']::-webki
 /* ---------- motion polish ---------- */
 :root { --spring: cubic-bezier(0.34, 1.3, 0.64, 1); --ios: cubic-bezier(0.32, 0.72, 0, 1); }
 /* page change */
-.route { animation: routein 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.route.anim { animation: routein 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @keyframes routein { from { opacity: 0; transform: translateY(10px); } }
 /* sheets open like native ones */
 .zsheet, .sheet { animation-duration: 0.48s !important; animation-timing-function: var(--ios) !important; }
@@ -1220,7 +1222,7 @@ a.shop-row:active, .pf-stats a:active, .pf-reset:active, .me:active, .sw-you:act
 .pf-g::before { width: calc((100% - 12px) / 2); border-radius: 14px; }
 /* images ease in instead of popping */
 .card .ph img { transition: opacity 0.5s ease, transform 0.6s var(--ease); }
-.pf-sz.on, .zchip.on, .cchip.on { animation: chipon 0.38s var(--spring); }
+.pf-sz.on, .zchip.on, .cats.live .cchip.on { animation: chipon 0.38s var(--spring); } /* the bounce answers a tap, never the page load */
 @keyframes chipon { 0% { scale: 0.9; } 60% { scale: 1.05; } 100% { scale: 1; } }
 .seg.slide2 button { padding: 0 12px; }
 .feed-head h1 { white-space: nowrap; }

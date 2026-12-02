@@ -54,6 +54,10 @@ export default function App() {
     visitOncePerDay();
   }, []);
   const [sizes, setSizes] = useState(false);
+  // the page slides in when you go somewhere, not when the site first opens
+  const moved = useRef(false);
+  const firstPath = useRef(loc.pathname);
+  if (loc.pathname !== firstPath.current) moved.current = true;
   const navType = useNavigationType();
   // remember the scroll position of every history entry
   const curKey = useRef(loc.key);
@@ -155,7 +159,7 @@ export default function App() {
         </div>
       </header>
       <main className={"page" + (full ? " full" : "")}>
-        <div key={loc.pathname} className="route">
+        <div key={loc.pathname} className={"route" + (moved.current ? " anim" : "")}>
 <Routes>
           <Route path="/" element={<Feed shelf="" />} />
           <Route path="/zene" element={<Feed shelf="" />} />

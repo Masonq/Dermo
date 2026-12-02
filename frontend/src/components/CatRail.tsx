@@ -10,6 +10,7 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
   const [data, setData] = useState<{ total: number; cover: string; cats: Cat[] } | null>(null)
   const row = useRef<HTMLDivElement>(null)
   const [edge, setEdge] = useState({ l: false, r: false })
+  const [live, setLive] = useState(false) // tapped at least once: the selected chip may bounce
 
   const q = new URLSearchParams(base)
   q.delete('cat')
@@ -37,7 +38,11 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
   }, [data])
 
   const scroll = (d: number) => row.current?.scrollBy({ left: d * row.current.clientWidth * 0.8, behavior: 'smooth' })
-  const toggle = (k: string) => onChange(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k])
+  const pick = (v: string[]) => {
+    setLive(true)
+    onChange(v)
+  }
+  const toggle = (k: string) => pick(selected.includes(k) ? selected.filter((x) => x !== k) : [...selected, k])
 
   if (!data)
     return (
@@ -51,12 +56,12 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
     )
 
   return (
-    <div className={'cats' + (edge.l ? ' fl' : '') + (edge.r ? ' fr' : '')}>
+    <div className={'cats' + (edge.l ? ' fl' : '') + (edge.r ? ' fr' : '') + (live ? ' live' : '')}>
       <button className="cats-arr l" onClick={() => scroll(-1)} aria-label="Nazad" tabIndex={edge.l ? 0 : -1}>
         <IconChevronLeft size={20} />
       </button>
       <div className="cats-row" ref={row} onScroll={measure}>
-        <button className={'cchip' + (selected.length === 0 ? ' on' : '')} onClick={() => onChange([])} aria-pressed={selected.length === 0}>
+        <button className={'cchip' + (selected.length === 0 ? ' on' : '')} onClick={() => pick([])} aria-pressed={selected.length === 0}>
           <span className="cc-ic">
             <IconLayoutGrid size={19} stroke={1.8} />
           </span>
