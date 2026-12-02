@@ -147,7 +147,16 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
     if trend:
         w.append(Product.trends.like(f"% {trend} %"))
     if hit:
-        w.append(Product.hit.is_(True))
+        # "Hitovi" = what is in demand: shop bestsellers, what people open and save on Ulov this week,
+        # and the hottest deals of sought-after brands (big real discount on a brand people look for)
+        from . import personal
+        from .quality import HOT_MIN
+
+        pop = [pid for pid, v in personal.popularity(s).items() if v >= 0.25]
+        conds = [Product.hit.is_(True), Product.q >= HOT_MIN]
+        if pop:
+            conds.append(Product.id.in_(pop[:3000]))
+        w.append(or_(*conds))
     if curated:  # the personal feed: only real catches, not everything a shop marked down
         from .quality import CURATED_MIN
 
@@ -219,7 +228,8 @@ def feed(
         if nope:
             w.append(Product.id.not_in(nope))  # swiped left = not interested, anywhere
         order = {
-            "top": [Product.q.desc().nullslast(), Product.discount.desc(), Product.id.desc()],
+            "top": ([Product.hit.desc(), Product.q.desc().nullslast(), Product.id.desc()] if hit else
+                    [Product.q.desc().nullslast(), Product.discount.desc(), Product.id.desc()]),
             "disc": [Product.discount.desc(), Product.id.desc()],
             "cheap": [Product.price.asc()],
             "new": [Product.sale_since.desc().nullslast(), Product.discount.desc()],

@@ -519,7 +519,13 @@ export default function Feed({ shelf }: { shelf: string }) {
         <Empty
           shelf={mode === "hit" ? "hit" : shelf}
           collecting={!!meta && meta.sale === 0}
-          onReset={() => setSp(new URLSearchParams(), { replace: true })}
+          filtered={nFilters > 0 || cats.length > 0 || !!sp.get("q") || !!disc}
+          onReset={() => {
+            const n = new URLSearchParams();
+            if (mode === "hit") n.set("hit", "1");
+            setSp(n, { replace: true });
+          }}
+          onAll={() => setMode("all")}
         />
       )}
       <div ref={sentinel} className="sentinel" />
@@ -541,11 +547,15 @@ export default function Feed({ shelf }: { shelf: string }) {
 function Empty({
   shelf,
   collecting,
+  filtered,
   onReset,
+  onAll,
 }: {
   shelf: string;
   collecting: boolean;
+  filtered: boolean;
   onReset: () => void;
+  onAll: () => void;
 }) {
   return (
     <div className="empty rise">
@@ -555,7 +565,7 @@ function Empty({
           : shelf === "last"
             ? "Nema poslednjih komada"
             : shelf === "hit"
-              ? "Hitova na popustu još nema"
+              ? filtered ? "Ovde nema hitova" : "Hitovi se tek skupljaju"
               : "Ništa ne odgovara filterima"}
       </h3>
       <p>
@@ -564,12 +574,19 @@ function Empty({
           : shelf === "last"
             ? "Trenutno nijedna stvar na popustu nije pri kraju u tvojoj veličini."
             : shelf === "hit"
-              ? "Hitovi su najprodavanije stvari prodavnica. Čim neki od njih pojeftini u tvojoj veličini — biće ovde."
+              ? filtered
+                ? "U ovoj kategoriji trenutno nema traženih stvari u tvojoj veličini."
+                : "Ovde su najtraženije stvari i najjači popusti u tvojoj veličini. Čim ih bude — pojaviće se."
               : "Probaj da skloniš neki filter ili promeniš veličinu."}
       </p>
-      {!collecting && (
+      {!collecting && filtered && (
         <button className="primary" onClick={onReset}>
           Poništi filtere
+        </button>
+      )}
+      {!collecting && !filtered && (
+        <button className="primary" onClick={onAll}>
+          Sve ponude
         </button>
       )}
     </div>

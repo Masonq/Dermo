@@ -30,7 +30,8 @@ LOW_BRANDS = {"sinsay"}
 FILLER = re.compile(r"\b\d+\s?(pack|pak|kom|para)\b|pakovanj|komplet od \d|\d+-pack|set od \d|carap|stopalic|nazuvic|"
                     r"bokser|gacic|tange|brazilk|hipster|hulahop|gumic|snala|privez|maramic|\bsal\b|kapa\b")
 LOW_CATS = {"donji_ves": 0.45, "aksesoari": 0.25, "kupaci": 0.15}
-CURATED_MIN = 0.9  # the curated feed shows deals at least this good
+CURATED_MIN = 0.9
+HOT_MIN = 1.3  # "Hitovi": the hottest deals (sought-after brand + big real discount + season)  # the curated feed shows deals at least this good
 
 
 def season_now() -> str:
