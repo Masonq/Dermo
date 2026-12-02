@@ -27,7 +27,7 @@ export default function Swipe() {
   const [pulse, setPulse] = useState<'' | 'like' | 'nope'>('')
   const deckEl = useRef<HTMLDivElement>(null)
   const topEl = useRef<HTMLDivElement>(null)
-  const g = useRef({ x: 0, y: 0, t: 0, dx: 0, dy: 0, on: false, moved: false, busy: false, pts: [] as [number, number][] })
+  const g = useRef({ x: 0, y: 0, t: 0, dx: 0, dy: 0, on: false, moved: false, busy: false, pts: [] as [number, number][], id: -1, multi: false })
   const busy = useRef(false)
 
   const fetchMore = useCallback(
@@ -163,14 +163,34 @@ export default function Swipe() {
     nav(`/p/${c.id}`)
   }
 
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault()
+    const multi = (e: TouchEvent) => e.touches.length > 1 && e.preventDefault()
+    document.addEventListener('gesturestart', stop)
+    document.addEventListener('gesturechange', stop)
+    document.addEventListener('touchmove', multi, { passive: false })
+    return () => {
+      document.removeEventListener('gesturestart', stop)
+      document.removeEventListener('gesturechange', stop)
+      document.removeEventListener('touchmove', multi)
+    }
+  }, [])
+
   const onDown = (e: React.PointerEvent) => {
-    if (g.current.busy) return
+    // one finger drives the card: a second finger (or a pinch) is ignored instead of restarting the drag
+    if (g.current.on && e.pointerId !== g.current.id) {
+      // a second finger: the card goes back and this touch is no longer a tap
+      g.current.multi = true
+      paint(0, 0, 'back')
+      return
+    }
+    if (g.current.busy || !e.isPrimary) return
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    g.current = { ...g.current, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, on: true, moved: false, pts: [[Date.now(), e.clientX]] }
+    g.current = { ...g.current, x: e.clientX, y: e.clientY, t: Date.now(), dx: 0, dy: 0, on: true, moved: false, pts: [[Date.now(), e.clientX]], id: e.pointerId, multi: false }
   }
   const onMove = (e: React.PointerEvent) => {
     const s = g.current
-    if (!s.on) return
+    if (!s.on || e.pointerId !== s.id || s.multi) return
     s.dx = e.clientX - s.x
     s.dy = Math.max(-40, Math.min(40, (e.clientY - s.y) * 0.15)) // a swipe is sideways: the card barely moves up/down
     s.pts.push([Date.now(), e.clientX])
@@ -193,8 +213,9 @@ export default function Swipe() {
   }
   const onUp = (e: React.PointerEvent) => {
     const s = g.current
-    if (!s.on) return
+    if (!s.on || e.pointerId !== s.id) return
     s.on = false
+    if (s.multi) return paint(0, 0, 'back') // two fingers: nothing happens
     if (release(false)) return
     paint(0, 0, 'back')
     if (!s.moved && top) {
@@ -254,7 +275,7 @@ export default function Swipe() {
                 onPointerDown={isTop ? onDown : undefined}
                 onPointerMove={isTop ? onMove : undefined}
                 onPointerUp={isTop ? onUp : undefined}
-                onPointerCancel={isTop ? () => { if (g.current.on) { g.current.on = false; release(true) } } : undefined}
+                onPointerCancel={isTop ? (e) => { if (g.current.on && e.pointerId === g.current.id) { g.current.on = false; release(true) } } : undefined}
               >
                 <div className={'sw-ph' + (c.fit ? ' contain st-' + c.s : '')}>
                   <img src={src} alt={c.t} draggable={false} style={focus(c)} />
