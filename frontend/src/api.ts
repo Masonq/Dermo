@@ -41,6 +41,9 @@ export type Meta = {
   updated: string | null
 }
 
+export type Shop = { name: string; city: string; addr: string; lat: number | null; lng: number | null; hours: string; phone?: string; few: boolean }
+export type Stock = { ok: boolean; unsupported?: boolean; sizes?: string[]; size?: string; stores?: Shop[] }
+
 export type Item = Card & {
   store: { slug: string; name: string; color: string }
   low30: number | null
@@ -97,6 +100,7 @@ export const api = {
   brands: (g: string) => get<{ b: string; n: number }[]>('/api/brands?g=' + g),
   items: (ids: number[], size: URLSearchParams) => get<Card[]>(`/api/items?ids=${ids.join(',')}&${size}`),
   item: (id: number, size: URLSearchParams) => get<Item>(`/api/item/${id}?${size}`),
+  stock: (id: number, size: string) => get<Stock>(`/api/stock/${id}?size=${encodeURIComponent(size)}`),
 }
 
 export const rsd = (n: number) => n.toLocaleString('sr-RS').replace(/,/g, '.') + ' RSD'

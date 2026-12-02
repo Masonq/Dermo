@@ -1313,3 +1313,32 @@ a.shop-row:active, .pf-stats a:active, .pf-reset:active, .me:active, .sw-you:act
 
 /* the same item in other shops — named, not a bare "+1" */
 .card .also { margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- in-store availability ---------- */
+.instore { margin-top: 22px; padding: 16px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.instore h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+.instore h3 svg { color: var(--lime); }
+.is-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.is-near { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px; border-radius: 999px; background: var(--card2); color: var(--ink2); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.is-near.on { background: rgba(217, 255, 63, 0.14); color: var(--lime); }
+.is-sizes { display: flex; gap: 6px; margin: 12px -16px 0; padding: 0 16px 2px; overflow-x: auto; scrollbar-width: none; }
+.is-sizes::-webkit-scrollbar { display: none; }
+.is-sizes button { flex-shrink: 0; min-width: 44px; height: 36px; padding: 0 10px; border-radius: 12px; background: var(--card2); color: var(--ink2); font-size: 14px; font-weight: 700; transition: background 0.2s, color 0.2s; }
+.is-sizes button.on { background: var(--lime); color: #0b0b0d; }
+.is-sub { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+.is-sub b, .is-note b { color: var(--ink); }
+.is-note { margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink2); }
+.is-list { display: grid; gap: 8px; margin-top: 10px; }
+.is-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--card2); animation: tipIn 0.4s calc(var(--i, 0) * 0.05s) var(--ease) both; }
+.is-row.sk { height: 64px; animation: none; background: linear-gradient(90deg, var(--card2) 0%, #2a2a31 50%, var(--card2) 100%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.is-pin { flex-shrink: 0; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(217, 255, 63, 0.1); color: var(--lime); }
+.is-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.is-info b { font-size: 14.5px; font-weight: 750; line-height: 1.25; }
+.is-info span { font-size: 13px; color: var(--ink2); line-height: 1.3; }
+.is-info span em { font-style: normal; color: var(--lime); font-weight: 700; }
+.is-info small { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.is-few { align-self: flex-start; margin-top: 3px; padding: 2px 8px; border-radius: 999px; background: rgba(255, 59, 31, 0.14); color: #ff6a4f; font-size: 11.5px; font-style: normal; font-weight: 750; }
+.is-go { flex-shrink: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; background: var(--lime); color: #0b0b0d; }
+.sz-list button.szc { cursor: pointer; font: inherit; }
+.szc.pick { background: var(--lime) !important; color: #0b0b0d !important; box-shadow: none !important; }

@@ -305,6 +305,20 @@ def items(ids: str = "", letter: str = "", shoe: str = "", waist: str = ""):
         return out
 
 
+@app.get("/api/stock/{pid}")
+def in_store(pid: int, size: str = ""):
+    """Which physical shops have it in this size (asked live from the shop, cached 20 min)."""
+    from . import stock
+
+    with session() as s:
+        p = s.get(Product, pid)
+        if not p:
+            raise HTTPException(404)
+        st = s.get(Store, p.store_id)
+        slug, url, ext = st.slug, p.url, p.ext_id
+    return stock.check(slug, url, ext, size[:12])
+
+
 @app.get("/api/item/{pid}")
 def item(pid: int, letter: str = "", shoe: str = "", waist: str = ""):
     with session() as s:

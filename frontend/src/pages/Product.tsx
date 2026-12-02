@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, rsd, rsdShort, type Item } from "../api";
 import Gallery from "../components/Gallery";
+import InStore from "../components/InStore";
 import ProductCard, { FavButton, StoreTag } from "../components/ProductCard";
 import { sizeParams, useProfile } from "../state";
 import { ev, visitor } from "../track";
@@ -57,6 +58,13 @@ export default function Product() {
     if (it.kind === "none") return "";
     return profile.letter ? `L:${profile.letter}` : "";
   }, [profile, it]);
+
+  const [pick, setPick] = useState("");
+  const shopSize =
+    pick ||
+    it?.sizes.find((s) => mine && s.t.includes(mine))?.l ||
+    (it?.kind === "shoe" ? profile?.shoe : it?.kind === "jeans" ? profile?.waist : it?.kind === "letter" ? profile?.letter : "") ||
+    "";
 
   if (err)
     return (
@@ -210,12 +218,14 @@ export default function Product() {
               {it.known && (
                 <div className="sz-list">
                   {it.sizes.map((s) => (
-                    <span
+                    <button
                       key={s.l}
+                      onClick={() => setPick(s.l)}
                       className={
                         "szc q" +
                         s.q +
-                        (mine && s.t.includes(mine) ? " mine" : "")
+                        (mine && s.t.includes(mine) ? " mine" : "") +
+                        (s.l === shopSize ? " pick" : "")
                       }
                       title={
                         s.q === 0
@@ -226,7 +236,7 @@ export default function Product() {
                       }
                     >
                       {s.l}
-                    </span>
+                    </button>
                   ))}
                 </div>
               )}
@@ -247,6 +257,14 @@ export default function Product() {
           >
             Kupi u {it.store.name} <IconArrowUpRight size={20} />
           </a>
+          <InStore
+            key={it.id}
+            id={it.id}
+            chain={it.store.name}
+            size={shopSize}
+            setSize={setPick}
+            chips={!(it.kind !== "none" && it.known)}
+          />
           {createPortal(
             <div className="buybar">
               <FavButton id={it.id} price={it.p} big card={it} />
