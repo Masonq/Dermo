@@ -482,35 +482,40 @@ def _setting(s, key: str, default: str = "") -> str:
     return row.value if row and row.value else default
 
 
-def _season_skip() -> tuple[set, str]:
-    month = datetime.utcnow().month
-    if month in (11, 12, 1, 2, 3):
-        return {"sortsevi", "sandale", "kupaci"}, r"bez rukava|kratk\w* rukav|lanen|sorts|bermud|japank"
-    if month in (6, 7, 8):
-        return {"cizme"}, r"pufer|puffer|perj|vun|kasmir|kaput|zimsk"
-    return set(), ""
-
-
-def _pools(s, style: dict, w: list, budget: float) -> dict[str, list]:
+def _pools(s, style: dict, w: list, budget: float, season: str) -> dict[str, list]:
     from .normalize import fold
 
-    skip, skip_rx = _season_skip()
+    se = styling.SEASONS[season]
     pools = {}
     for slot, rule in style["slots"].items():
-        cats = [c for c in rule[0] if c not in skip]
-        if not cats:
+        cats = [c for c in dict.fromkeys(rule[0] + se["add"].get(slot, [])) if c not in se["skip"]]
+        if not cats or (slot == "outer" and se["outer"] <= 0):
             continue
+        rule = (cats, rule[1], rule[2])
         rows = s.scalars(select(Product).where(*w, Product.category.in_(cats), Product.image != "", Product.price <= budget * 0.7)
-                         .order_by(Product.discount.desc()).limit(220)).all()
+                         .order_by(Product.discount.desc()).limit(500)).all()
         cand = []
         for p in rows:
-            if skip_rx and re.search(skip_rx, fold(p.title)):
+            t = fold(p.title)
+            if re.search(se["skip_rx"], t):
                 continue
             f = styling.match(p, rule)
-            if f > 0:
-                cand.append((p, f * (1 + p.discount / 250)))
+            if f <= 0:
+                continue
+            warm = bool(re.search(se["prefer"], t)) and not (season == "zima" and re.search(r"prsluk|\bvest\b|kosulja-jakn|overshirt", t))
+            if warm:
+                f *= 1.5  # made for this season
+            cand.append((p, f * (1 + p.discount / 250), warm))
         cand.sort(key=lambda x: -x[1])
-        pools[slot] = cand[:40]
+        # winter: jacket and top must really be warm when there is enough to choose from
+        if season == "zima" and slot == "outer":  # a denim jacket or a trench is not a winter jacket
+            cand = [c for c in cand if c[2] or not re.search(r"teksas|denim|trenc|vetrovk|lagan|kosulj|bomber|sako|blejzer", fold(c[0].title))]
+        if season == "zima" and slot in ("outer", "top") and sum(1 for c in cand if c[2]) >= (2 if slot == "outer" else 5):
+            cand = [c for c in cand if c[2]]
+        cand = [(p, f) for p, f, _ in cand]
+        # when the style has enough real matches, generic pieces stay out
+        strong = [c for c in cand if c[1] >= 1.8]
+        pools[slot] = (strong if len(strong) >= 8 else cand)[:40]
     return pools
 
 
@@ -569,8 +574,13 @@ def look(body: dict = Body(...)):
     rnd = random.Random(seed * 7919 + budget)
     with session() as s:
         w, mine, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
-        pools = _pools(s, style, w, budget)
-        winter = datetime.utcnow().month in (11, 12, 1, 2, 3)
+        season = body.get("season") if body.get("season") in styling.SEASONS else styling.season_now()
+        pools = _pools(s, style, w, budget, season)
+        outer_p = styling.SEASONS[season]["outer"]
+        # pieces from the looks just shown step back, so every next look feels new
+        recent = {int(x) for x in (body.get("recent") or [])[:60] if str(x).isdigit()}
+        if recent:
+            pools = {sl: [(p, f * (0.15 if p.id in recent else 1)) for p, f in pool] for sl, pool in pools.items()}
 
         def prod(i):
             p = s.get(Product, i)
@@ -601,11 +611,11 @@ def look(body: dict = Body(...)):
         # AI stylist: a few looks per day / style / size / budget, prepared once and reused
         key = _setting(s, "openrouter_key")
         if key and not locked:
-            ck = styling.today_key(g, style["k"], budget, letter, shoe, waist)
+            ck = styling.today_key(g, style["k"] + ":" + season, budget, letter, shoe, waist)
             cache = s.get(LookCache, ck)
             if cache is None:
                 try:
-                    looks = styling.ai_looks(key, _setting(s, "ai_model", "google/gemini-2.5-flash"), style, g, budget, pools)
+                    looks = styling.ai_looks(key, _setting(s, "ai_model", "google/gemini-2.5-flash"), style, g, budget, pools, season=season)
                     s.merge(LookCache(key=ck, data=looks))
                 except Exception as e:  # noqa: BLE001  (a failed call is not cached: next request tries again)
                     print("ai stylist failed:", e, flush=True)
@@ -618,12 +628,17 @@ def look(body: dict = Body(...)):
                 if all(items.values()):
                     return _look_out(style, items, stores, mine, lk.get("name", ""), lk.get("why", ""), ai=True)
 
-        best = styling.compose(pools, style, budget, rnd, locked, winter, want_dress)
+        best = styling.compose(pools, style, budget, rnd, locked, outer_p, want_dress)
         if not best and want_dress:
-            best = styling.compose(pools, style, budget, rnd, locked, winter, False)
+            best = styling.compose(pools, style, budget, rnd, locked, outer_p, False)
+        if not best and outer_p >= 1:  # not enough winter jackets in this budget: still give a look
+            best = styling.compose(pools, style, budget, rnd, locked, 0.99, want_dress)
         if not best:
             return {"error": "Za ovaj stil i budžet trenutno nema dovoljno stvari u tvojoj veličini."}
-        return _look_out(style, best, stores, mine)
+        out = _look_out(style, best, stores, mine)
+        if outer_p >= 1 and "outer" not in best:
+            out["why"] = "Zimska jakna ne staje u ovaj budžet — izaberi veći budžet za ceo zimski look."
+        return out
 
 
 @app.get("/api/share/{pid}.png")

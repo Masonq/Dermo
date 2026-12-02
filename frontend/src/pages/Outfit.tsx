@@ -1,4 +1,4 @@
-import { IconArrowUpRight, IconArrowsExchange, IconChevronLeft, IconChevronRight, IconHeart, IconHeartFilled, IconLock, IconLockOpen, IconSparkles } from '@tabler/icons-react'
+import { IconArrowUpRight, IconArrowsExchange, IconChevronLeft, IconChevronRight, IconHeart, IconHeartFilled, IconLeaf, IconLock, IconPlant2, IconLockOpen, IconSnowflake, IconSparkles, IconSun } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -8,10 +8,42 @@ import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
 
 const BUDGETS = [5000, 8000, 12000, 20000]
+const SEASONS = [
+  { k: 'zima', n: 'Zima', I: IconSnowflake },
+  { k: 'prolece', n: 'Proleće', I: IconPlant2 },
+  { k: 'leto', n: 'Leto', I: IconSun },
+  { k: 'jesen', n: 'Jesen', I: IconLeaf },
+] as const
+function seasonNow() {
+  const m = new Date().getMonth() + 1
+  return m === 12 || m <= 2 ? 'zima' : m <= 5 ? 'prolece' : m <= 8 ? 'leto' : 'jesen'
+}
+const BUILD = ['Biram jaknu…', 'Biram gornji deo…', 'Tražim donji deo…', 'Biram obuću…', 'Slažem boje…']
+
+/** animated number (total price) */
+function useCount(v: number) {
+  const [n, setN] = useState(v)
+  const from = useRef(v)
+  useEffect(() => {
+    const a = from.current
+    const t0 = performance.now()
+    let raf = 0
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 650)
+      const e = 1 - Math.pow(1 - k, 3)
+      setN(Math.round(a + (v - a) * e))
+      if (k < 1) raf = requestAnimationFrame(step)
+      else from.current = v
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [v])
+  return n
+}
 const KEY = 'ulov.outfit'
 
 // the looks you flipped through survive opening a piece and coming back
-let kept: { at: number; g: string; style: string; budget: number; hist: Look[]; hi: number; locked: Record<string, number>; seed: number } | null = null
+let kept: { at: number; g: string; style: string; budget: number; season: string; hist: Look[]; hi: number; locked: Record<string, number>; seed: number } | null = null
 
 /** where each piece sits on the board: shoes always get their own near-square tile */
 function areas(items: LookItem[]): string[] {
@@ -34,7 +66,7 @@ export default function Outfit() {
   const favs = useFavs()
   const saved0 = (() => {
     try {
-      return JSON.parse(localStorage.getItem(KEY) || '{}') as { style?: string; budget?: number }
+      return JSON.parse(localStorage.getItem(KEY) || '{}') as { style?: string; budget?: number; season?: string }
     } catch {
       return {}
     }
@@ -43,6 +75,9 @@ export default function Outfit() {
   const k0 = kept && Date.now() - kept.at < 30 * 60 * 1000 && kept.g === (profile?.g ?? 'w') ? kept : null
   const [style, setStyle] = useState(k0?.style ?? saved0.style ?? '')
   const [budget, setBudget] = useState(k0?.budget ?? saved0.budget ?? 8000)
+  const [season, setSeason] = useState(k0?.season ?? saved0.season ?? seasonNow())
+  const [fresh, setFresh] = useState(-1)
+  const [step, setStep] = useState(0)
   const [hist, setHist] = useState<Look[]>(k0?.hist ?? [])
   const [hi, setHi] = useState(k0?.hi ?? -1)
   const [dir, setDir] = useState(0)
@@ -76,16 +111,26 @@ export default function Outfit() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify({ style, budget }))
+      localStorage.setItem(KEY, JSON.stringify({ style, budget, season }))
     } catch {
       /* ignore */
     }
-  }, [style, budget])
+  }, [style, budget, season])
 
   const body = useCallback(
-    (extra: object) => ({ g, letter: profile?.letter, shoe: profile?.shoe, waist: profile?.waist, style, budget, ...extra }),
-    [g, profile, style, budget],
+    (extra: object) => ({ g, letter: profile?.letter, shoe: profile?.shoe, waist: profile?.waist, style, budget, season, ...extra }),
+    [g, profile, style, budget, season],
   )
+
+  const histRef = useRef(hist)
+  histRef.current = hist
+  // "the stylist is working" captions while a new look is being put together
+  useEffect(() => {
+    if (!busy) return
+    setStep(0)
+    const t = setInterval(() => setStep((x) => (x + 1) % BUILD.length), 420)
+    return () => clearInterval(t)
+  }, [busy])
 
   const fetchLook = useCallback(
     (reset: boolean) => {
@@ -93,7 +138,14 @@ export default function Outfit() {
       setBusy(true)
       setErr('')
       return api
-        .look(body({ seed: seed.current++, locked: reset ? {} : locked }))
+        .look(
+          body({
+            seed: seed.current++,
+            locked: reset ? {} : locked,
+            // pieces from the last looks step back, so the next one feels new
+            recent: reset ? [] : histRef.current.slice(-3).flatMap((l) => l.items.map((c) => c.id)),
+          }),
+        )
         .then((r) => {
           if (id !== req.current) return
           if ('error' in r) {
@@ -103,6 +155,9 @@ export default function Outfit() {
             return
           }
           setDir(1)
+          const idx = reset ? 0 : histRef.current.length
+          setFresh(idx)
+          setTimeout(() => setFresh((f) => (f === idx ? -1 : f)), 1600)
           if (reset) {
             setHist([r])
             setHi(0)
@@ -119,8 +174,8 @@ export default function Outfit() {
 
   // new style / budget: start over
   useEffect(() => {
-    if (style && hist.length) kept = { at: Date.now(), g, style, budget, hist, hi, locked, seed: seed.current }
-  }, [g, style, budget, hist, hi, locked])
+    if (style && hist.length) kept = { at: Date.now(), g, style, budget, season, hist, hi, locked, seed: seed.current }
+  }, [g, style, budget, season, hist, hi, locked])
 
   useEffect(() => {
     if (!style) return
@@ -131,7 +186,7 @@ export default function Outfit() {
     seed.current = 0
     setLocked({})
     fetchLook(true)
-  }, [style, budget, g]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [style, budget, season, g]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const next = () => {
     if (busy) return
@@ -214,6 +269,7 @@ export default function Outfit() {
     })
 
   const cur = styles?.find((s) => s.k === style)
+  const total = useCount(look?.total ?? 0)
   const area = look ? areas(look.items) : []
   const nLock = Object.keys(locked).length
 
@@ -232,14 +288,21 @@ export default function Outfit() {
           )}
         </div>
         <div className="ofx-row">
-          <div className="zseg" role="radiogroup" aria-label="Budžet do">
-            {BUDGETS.map((b) => (
-              <button key={b} role="radio" aria-checked={b === budget} className={b === budget ? 'on' : ''} onClick={() => setBudget(b)}>
-                {rsdShort(b)}
+          <div className="zseg season" role="radiogroup" aria-label="Godišnje doba">
+            {SEASONS.map(({ k, n, I }) => (
+              <button key={k} role="radio" aria-checked={k === season} aria-label={n} title={n} className={k === season ? 'on' : ''} onClick={() => setSeason(k)}>
+                <I size={17} stroke={2} />
+                {k === season && <span>{n}</span>}
               </button>
             ))}
           </div>
-          {look && look.saved > 0 && <span className="ofx-save" title="Ušteda">−{rsdShort(look.saved)}</span>}
+          <div className="zseg" role="radiogroup" aria-label="Budžet do">
+            {BUDGETS.map((b) => (
+              <button key={b} role="radio" aria-checked={b === budget} className={b === budget ? 'on' : ''} onClick={() => setBudget(b)}>
+                {b / 1000}k
+              </button>
+            ))}
+          </div>
         </div>
         <div className="ofx-title">
           {look ? (
@@ -278,13 +341,16 @@ export default function Outfit() {
         {look ? (
           <div
             key={hi + ':' + look.items.map((c) => c.id).join(',')}
-            className={'board n' + look.items.length + (dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '') + (dx ? ' drag' : '')}
+            className={
+              'board n' + look.items.length + (fresh === hi ? ' build' : dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '') + (dx ? ' drag' : '')
+            }
             style={dx ? { transform: `translateX(${dx * 0.6}px) rotate(${dx / 70}deg)` } : undefined}
           >
             {look.items.map((c, i) => (
               <button
                 key={c.slot}
                 className={'tile g' + area[i] + (c.fit ? ' contain' : '') + (c.slot === 'shoes' ? ' shoes' : '') + (locked[c.slot] === c.id ? ' locked' : '')}
+                style={{ ['--d' as string]: `${i * 120}ms`, ['--r' as string]: `${i % 2 ? 7 : -7}deg` }}
                 onClick={() => !drag.current.moved && setSheet(i)}
                 aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
               >
@@ -303,7 +369,11 @@ export default function Outfit() {
             <span className="tile gs" />
           </div>
         )}
-        {busy && look && <div className="ofx-busy">Stilista slaže look…</div>}
+        {busy && (
+          <div className="ofx-busy" key={step}>
+            <IconSparkles size={16} /> {BUILD[step]}
+          </div>
+        )}
       </div>
 
       <div className="ofx-foot">
@@ -313,9 +383,11 @@ export default function Outfit() {
           ))}
         </div>
         <p className="ofx-hint">
+          {look && look.saved > 0 && <b className="saved">Ušteda {rsdShort(look.saved)} RSD · </b>}
           {nLock ? `Zadržano: ${nLock} · ` : ''}
-          <span className="m-only">Prevuci za drugi look</span>
-          <span className="d-only">← → za drugi look</span> · dodirni stvar da je zameniš
+          <span className="m-only">Prevuci za novi look</span>
+          <span className="d-only">← → za novi look</span>
+          {!(look && look.saved > 0) && ' · dodirni stvar da je zameniš'}
         </p>
       </div>
 
@@ -326,7 +398,7 @@ export default function Outfit() {
         <button className={'save' + (allSaved ? ' on' : '')} onClick={save} disabled={!look}>
           {allSaved ? <IconHeartFilled size={20} /> : <IconHeart size={20} stroke={2.2} />}
           <span>{allSaved ? 'Sačuvano' : 'Sačuvaj look'}</span>
-          {look && <small>{rsdShort(look.total)} RSD</small>}
+          {look && <small>{rsdShort(total)} RSD</small>}
         </button>
         <button className="nav" onClick={next} disabled={busy && !look} aria-label="Sledeći look">
           <IconChevronRight size={24} stroke={2.4} />

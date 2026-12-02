@@ -31,14 +31,14 @@ STYLES: list[dict] = [
     {"k": "oldmoney", "n": "Old money", "d": "Vuna, kašmir, bež i teget", "g": "",
      "slots": {
          "top": (["dzemperi", "kosulje", "majice"], r"vun|kasmir|merino|pletenin|kardigan|polo|oksford|lan|rolk|kabl|cable", r"print|grafik|logo|oversize|crop"),
-         "bottom": (["pantalone", "farmerke", "suknje"], r"na crtu|chino|lanen|straight|ravn|plisir|vun|midi", r"cargo|kargo|baggy|ripped|cepan|trenerk"),
+         "bottom": (["pantalone", "farmerke", "suknje"], r"na crtu|chino|lanen|straight|ravn|plisir|vun|midi", r"cargo|kargo|baggy|ripped|cepan|poderot|trenerk"),
          "shoes": (["cipele", "cizme"], r"mokasin|loafer|kozn|chelsea|derby|oksford|suede|brus|baletank|cizm", r"sandal|japank|platnen"),
          "outer": (["jakne", "sakoi"], r"kaput|blejzer|sako|vun|mantil|trenc|kasmir|prsluk", r"pufer|puffer|vetrovk|sportsk"),
      }, "colors": {"bez", "braon", "teget", "bela", "siva", "crna", "zelena"}, "accent": False},
     {"k": "minimal", "n": "Minimal", "d": "Crno, belo, sivo — čisto", "g": "",
      "slots": {
          "top": (["majice", "dzemperi", "kosulje", "duksevi"], r"basic|bazic|osnovn|jednobojn|pamuk|regular|slim|rolk|okrugl", r"print|grafik|logo|sljok|leopard|cvet"),
-         "bottom": (["pantalone", "farmerke", "suknje"], None, r"ripped|cepan|cvet|print|sljok"),
+         "bottom": (["pantalone", "farmerke", "suknje"], None, r"ripped|cepan|poderot|cvet|print|sljok"),
          "shoes": (["patike", "cipele", "cizme"], r"bel|crn|kozn|minimal|jednobojn|chelsea|loafer|mokasin|court|club", r"sandal|japank"),
          "outer": (["jakne", "sakoi"], r"kaput|mantil|blejzer|bomber|jakna", r"print|leopard"),
      }, "colors": {"crna", "bela", "siva", "bez", "teget"}, "accent": False},
@@ -52,7 +52,7 @@ STYLES: list[dict] = [
     {"k": "smart", "n": "Smart casual", "d": "Za posao i izlazak", "g": "",
      "slots": {
          "top": (["kosulje", "dzemperi", "majice"], r"kosulj|polo|dzemper|pletenin|bluz|rolk|oksford", r"print|grafik|duks|crop"),
-         "bottom": (["pantalone", "farmerke", "suknje"], r"chino|na crtu|straight|ravn|slim|tailored|midi|plisir", r"cargo|kargo|trenerk|ripped|baggy"),
+         "bottom": (["pantalone", "farmerke", "suknje"], r"chino|na crtu|straight|ravn|slim|tailored|midi|plisir", r"cargo|kargo|trenerk|ripped|cepan|poderot|baggy"),
          "shoes": (["cipele", "cizme", "patike"], r"kozn|chelsea|loafer|mokasin|derby|bel|court|club|stikl|salonk", r"sandal|japank|running|trail"),
          "outer": (["sakoi", "jakne"], r"sako|blejzer|kaput|mantil|trenc|bomber", r"pufer|vetrovk|sport"),
      }, "colors": None, "accent": True},
@@ -82,6 +82,35 @@ STYLES: list[dict] = [
 BY_KEY = {s["k"]: s for s in STYLES}
 SLOT_LABEL = {"outer": "Jakna", "top": "Gornji deo", "bottom": "Donji deo", "dress": "Haljina", "shoes": "Obuća"}
 SLOT_ORDER = ["outer", "top", "dress", "bottom", "shoes"]
+
+
+# seasons: what is too warm / too light, what fits especially well, how often a jacket goes on top
+SEASONS: dict[str, dict] = {
+    "zima": {"n": "Zima", "skip": {"sortsevi", "sandale", "kupaci"},
+             "skip_rx": r"bez rukava|kratk\w* rukav|lanen|\blan\b|sorts|bermud|japank|mrezast|providn|tank top|crop",
+             "prefer": r"pufer|puffer|perj|kaput|mantil|bunda|zimsk|vun|kasmir|krzn|parka|shearling|pletenin|rolk|dolcevit|duks|flis|fleece|termo|cizm|gleznj|chelsea|postavljen|topl",
+             "outer": 1.0, "add": {}},
+    "jesen": {"n": "Jesen", "skip": {"sortsevi", "sandale", "kupaci"},
+              "skip_rx": r"bez rukava|lanen|\blan\b|japank|bermud|mrezast",
+              "prefer": r"kozn|bomber|teksas|denim|trenc|mantil|sako|blejzer|vetrovk|prsluk|kardigan|pletenin|kord|samt|velvet|flanel|karo|cizm|chelsea|gleznj|braon|bordo|maslin|kamel",
+              "outer": 0.75, "add": {}},
+    "prolece": {"n": "Proleće", "skip": {"kupaci"},
+                "skip_rx": r"pufer|puffer|perj|bunda|zimsk|krzn|termo|postavljen|shearling|parka|flis|fleece",
+                "prefer": r"trenc|teksas|denim|bomber|vetrovk|sako|blejzer|kardigan|kosulj|pamuk|lagan|pastel|cvet|baletank|loafer|mokasin|patik",
+                "outer": 0.45, "add": {}},
+    "leto": {"n": "Leto", "skip": {"jakne", "sakoi", "dzemperi", "duksevi", "cizme"},
+             "skip_rx": r"pufer|puffer|perj|vun|kasmir|kaput|zimsk|termo|rolk|dolcevit|pletenin|dug\w* rukav|flis|fleece|krzn|kord|samt",
+             "prefer": r"lan|lanen|kratk|bez rukava|majic|top|sorts|bermud|sandal|espadril|japank|pamuk|lagan|saten|cvet|bel",
+             "outer": 0.0, "add": {"bottom": ["sortsevi", "suknje"], "shoes": ["sandale", "patike"], "top": ["majice", "kosulje"]}},
+}
+
+
+def season_now() -> str:
+    m = datetime.utcnow().month
+    return "zima" if m in (12, 1, 2) else "prolece" if m in (3, 4, 5) else "leto" if m in (6, 7, 8) else "jesen"
+
+
+PATTERN = re.compile(r"print|grafik|leopard|zebra|cvet|karo|prug|tufn|kamuflaz|camo|sljok|cirkon|dezen|motiv")
 
 
 def styles_for(g: str) -> list[dict]:
@@ -141,8 +170,8 @@ def look_name(style: dict, items: list) -> tuple[str, str]:
     return name, why
 
 
-def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Random, locked: dict, winter: bool,
-            want_dress: bool, tries: int = 900) -> list | None:
+def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Random, locked: dict, outer_p: float,
+            want_dress: bool, tries: int = 1200) -> list | None:
     """Best scoring look under budget. pools: slot -> [(product, fit)]."""
     best, best_s = None, -9e9
     slots_basic = ["dress", "shoes"] if want_dress else ["top", "bottom", "shoes"]
@@ -164,7 +193,7 @@ def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Rand
         outer_pool = pools.get("outer") or []
         if "outer" in locked:
             look["outer"] = locked["outer"]
-        elif outer_pool and (winter or rnd.random() < 0.35):
+        elif outer_pool and rnd.random() < outer_p:
             look["outer"] = rnd.choices(outer_pool, weights=[f * f for _, f in outer_pool], k=1)[0]
         items = [look[s][0] for s in SLOT_ORDER if s in look]
         if len({p.id for p in items}) < len(items):
@@ -177,8 +206,15 @@ def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Rand
                 total = sum(p.price for p in items)
             else:
                 continue
+        if outer_p >= 1 and outer_pool and "outer" not in look:
+            continue  # winter: a look without a jacket is not a look
         fit = sum(f for _, f in look.values()) / len(look)
         h = harmony([p.color for p in items], style)
+        loud = sum(1 for p in items if PATTERN.search(fold(p.title)))
+        if loud > 1:
+            h -= 0.6 * (loud - 1)  # one statement piece per look
+        if len({p.color for p in items if p.color}) > 3:
+            h -= 0.3
         saved = sum((p.old_price or p.price) - p.price for p in items)
         use = total / budget
         s = fit * 2.2 + h * 3.0 + min(saved / max(budget, 1), 1) * 1.2 + (0.6 if use > 0.55 else 0) + len(look) * 0.15
@@ -190,13 +226,14 @@ def compose(pools: dict[str, list], style: dict, budget: float, rnd: random.Rand
 
 # ---------------------------------------------------------------- AI stylist
 
-def ai_looks(key: str, model: str, style: dict, g: str, budget: float, pools: dict[str, list], n: int = 4) -> list[dict]:
+def ai_looks(key: str, model: str, style: dict, g: str, budget: float, pools: dict[str, list], n: int = 4, season: str = "") -> list[dict]:
     """Ask a vision model to compose `n` looks from the candidates. Returns [{'items': {slot: id}, 'name', 'why'}]."""
     import httpx
 
     content = [{"type": "text", "text": (
         f"Ti si modni stilista za mlade u Srbiji. Stil: {style['n']} ({style['d']}). "
-        f"Pol: {'žene' if g == 'w' else 'muškarci'}. Budžet za ceo look: {int(budget)} RSD. "
+        f"Pol: {'žene' if g == 'w' else 'muškarci'}. Godišnje doba: {SEASONS.get(season, {}).get('n', '')}. "
+        f"Budžet za ceo look: {int(budget)} RSD. "
         "Od ponuđenih stvari (sve su na popustu) sastavi " + str(n) + " različita looka. "
         "Look = gornji deo + donji deo + obuća (ili haljina + obuća), jakna samo ako uklapa i staje u budžet. "
         "Pazi na boje (neutralna baza, najviše jedan akcenat), siluetu i da sve pripada istom stilu. "

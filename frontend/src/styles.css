@@ -1063,3 +1063,27 @@ img.broken { visibility: hidden; }
 .shop-row .tag { padding: 3px 8px; border-radius: 999px; background: var(--lime); color: #0b0b0d; font-size: 11.5px; font-weight: 800; }
 .shop-row .go { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 700; min-width: 112px; justify-content: flex-end; }
 a.shop-row:hover .go { color: var(--ink); }
+
+/* outfit: season, look being put together */
+.zseg.season button { padding: 0 7px; gap: 5px; }
+.zseg.season button.on { padding: 0 10px 0 8px; }
+.ofx-row .zseg:not(.season) button { padding: 0 8px; }
+@media (max-width: 345px) { .zseg.season button span { display: none; } }
+.zseg.season button.on { background: var(--lime); color: #0b0b0d; }
+.zseg.season button span { font-size: 13px; }
+.ofx-hint .saved { color: var(--good); font-weight: 800; }
+.ofx-title h1 { animation: wipe 0.6s var(--ease) 0.1s both; }
+@keyframes wipe { from { clip-path: inset(0 100% 0 0); opacity: 0.4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.board.build .tile { animation: drop 0.66s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: var(--d); }
+@keyframes drop { 0% { opacity: 0; transform: translateY(70px) scale(0.6) rotate(var(--r)); } 60% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+.board.build .tile .tag { animation: tagpop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--d) + 420ms); }
+@keyframes tagpop { from { opacity: 0; transform: rotate(-14deg) scale(0.3); } to { opacity: 1; transform: rotate(-2deg) scale(1); } }
+.board.build .tile .sw { animation: swpop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: calc(var(--d) + 520ms); }
+@keyframes swpop { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+.tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--lime), 0 0 30px rgba(217, 255, 63, 0.4); opacity: 0; pointer-events: none; }
+.board.build .tile::after { animation: flash 0.8s ease both; animation-delay: calc(var(--d) + 330ms); }
+@keyframes flash { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+.ofx-busy { display: inline-flex; align-items: center; gap: 7px; z-index: 5; animation: busyin 0.3s var(--ease) both; }
+@keyframes busyin { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.board.busy { filter: blur(2px) saturate(0.6); opacity: 0.45; transition: filter 0.3s, opacity 0.3s; }
+@media (prefers-reduced-motion: reduce) { .board.build .tile, .board.build .tile .tag, .board.build .tile .sw, .board.build .tile::after { animation: none; } }
