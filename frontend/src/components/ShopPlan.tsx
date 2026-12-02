@@ -21,10 +21,15 @@ export default function ShopPlan({ items, profile }: { items: Card[]; profile: P
   useEffect(() => {
     setPlan(null);
     setErr(false);
+    const t0 = Date.now();
+    let live = true;
     api
       .plan({ ids: items.map((c) => c.id), letter: profile?.letter ?? "", shoe: profile?.shoe ?? "", waist: profile?.waist ?? "" })
-      .then(setPlan)
-      .catch(() => setErr(true));
+      .then((p) => setTimeout(() => live && setPlan(p), Math.max(0, 2200 - (Date.now() - t0))))
+      .catch(() => live && setErr(true));
+    return () => {
+      live = false;
+    };
   }, [idKey, profile?.letter, profile?.shoe, profile?.waist]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // cities by how many of your things are there
@@ -96,21 +101,7 @@ export default function ShopPlan({ items, profile }: { items: Card[]; profile: P
         <p>Pokušaj ponovo za par minuta.</p>
       </div>
     );
-  if (!plan)
-    return (
-      <div className="sp">
-        <div className="sp-hero sk">
-          <div className="sp-scan">
-            <IconBuildingStore size={26} />
-          </div>
-          <b>Proveravamo radnje…</b>
-          <span>Pitamo prodavnice gde je {items.length} {items.length === 1 ? "tvoja stvar" : "tvojih stvari"} u tvojoj veličini</span>
-        </div>
-        {[0, 1].map((i) => (
-          <div key={i} className="sp-place sk" />
-        ))}
-      </div>
-    );
+  if (!plan) return <Loader items={items} />;
 
   const total = items.length;
   const onlineCards = plan.online.map((i) => byId.get(i)).filter(Boolean) as Card[];
@@ -169,7 +160,7 @@ export default function ShopPlan({ items, profile }: { items: Card[]; profile: P
       </div>
 
       {route.map((p, k) => (
-        <PlaceCard key={p.name + p.addr} p={p} n={k + 1} byId={byId} dist={d(p)} color={color} />
+        <PlaceCard key={p.name + p.addr} i={k} p={p} n={k + 1} byId={byId} dist={d(p)} color={color} />
       ))}
 
       {rest.length > 0 && (
@@ -204,12 +195,14 @@ export default function ShopPlan({ items, profile }: { items: Card[]; profile: P
 }
 
 function PlaceCard({
+  i = 0,
   p,
   n,
   byId,
   dist,
   color,
 }: {
+  i?: number;
   p: Place;
   n?: number;
   byId: Map<number, Card>;
@@ -221,7 +214,7 @@ function PlaceCard({
       ? `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`
       : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.addr} ${p.city}`)}`;
   return (
-    <section className="sp-place">
+    <section className="sp-place" style={{ ["--i" as string]: i }}>
       <header>
         {n !== undefined && <i className="sp-n">{n}</i>}
         <div className="sp-title">
@@ -287,4 +280,78 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const dLng = ((b.lng - a.lng) * Math.PI) / 180;
   const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+// pins on the little city map (percent of the map box)
+const PINS = [
+  [22, 42], [68, 36], [46, 62], [82, 66], [30, 84], [60, 88], [12, 64], [90, 44],
+];
+
+/** Loading: your things fly out and land as pins on a city map while a radar sweeps it. */
+function Loader({ items }: { items: Card[] }) {
+  const meta = useMeta();
+  const chains = useMemo(
+    () => [...new Set(items.map((c) => meta?.stores.find((s) => s.slug === c.s)?.name ?? c.s))],
+    [items, meta],
+  );
+  const pics = items.filter((c) => c.i).slice(0, PINS.length);
+  const [k, setK] = useState(0);
+  const [done, setDone] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setK((v) => v + 1), 900);
+    // the counter eases towards the total but never claims to be finished before the shops answer
+    const u = setInterval(() => setDone((v) => Math.min(items.length - 1, v + Math.max(1, Math.round((items.length - v) / 6)))), 260);
+    return () => {
+      clearInterval(t);
+      clearInterval(u);
+    };
+  }, [items.length]);
+  const cycle = Math.max(2.4, pics.length * 0.42 + 1.2);
+  return (
+    <div className="sp">
+      <div className="sp-load">
+        <div className="sp-map">
+          <svg className="sp-streets" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M-10 70 C 80 60, 140 110, 220 96 S 360 40, 410 60" />
+            <path d="M-10 170 C 90 150, 170 190, 260 168 S 380 150, 410 176" />
+            <path d="M90 -10 C 100 60, 70 140, 110 250" />
+            <path d="M250 -10 C 236 70, 290 150, 262 250" />
+            <path className="thin" d="M-10 120 L 410 130" />
+            <path className="thin" d="M170 -10 L 180 250" />
+            <path className="thin" d="M330 -10 L 318 250" />
+            <path className="river" d="M-10 210 C 120 190, 200 230, 300 205 S 390 190, 410 200" />
+          </svg>
+          <div className="sp-radar" />
+          {pics.map((c, i) => (
+            <span
+              key={c.id}
+              className="sp-drop"
+              style={{
+                left: `${PINS[i][0]}%`,
+                top: `${PINS[i][1]}%`,
+                ["--d" as string]: `${i * 0.42}s`,
+                ["--c" as string]: `${cycle}s`,
+                ["--fx" as string]: `${(50 - PINS[i][0]) * 3.2}px`,
+              }}
+            >
+              <img src={c.i} alt="" />
+              <i className="sp-pinmark" />
+            </span>
+          ))}
+          <div className="sp-me" />
+        </div>
+        <div className="sp-load-txt">
+          <b>
+            Pitamo <span key={k}>{chains[k % Math.max(1, chains.length)] ?? "radnje"}</span>…
+          </b>
+          <small>
+            {done} od {items.length} stvari · tražimo tvoju veličinu po gradu
+          </small>
+          <div className="sp-bar">
+            <i style={{ width: `${Math.round(((done + 1) / (items.length + 1)) * 100)}%` }} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

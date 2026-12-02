@@ -1406,3 +1406,36 @@ a.shop-row:active, .pf-stats a:active, .pf-reset:active, .me:active, .sw-you:act
   .sp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .sp-hero, .sp-more, .sp-online { grid-column: 1 / -1; }
 }
+
+/* loading: things land on a little city map */
+.sp-load { overflow: hidden; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); animation: tipIn 0.4s var(--ease) both; }
+.sp-map { position: relative; height: 230px; overflow: hidden; background: radial-gradient(90% 120% at 50% 100%, rgba(217, 255, 63, 0.08), transparent 60%), #111115; }
+.sp-streets { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sp-streets path { fill: none; stroke: rgba(255, 255, 255, 0.09); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 900; stroke-dashoffset: 900; animation: spRoad 1.4s var(--ease) forwards; }
+.sp-streets path.thin { stroke-width: 3; stroke: rgba(255, 255, 255, 0.06); animation-delay: 0.25s; }
+.sp-streets path.river { stroke: rgba(80, 140, 255, 0.14); stroke-width: 14; animation-delay: 0.1s; }
+@keyframes spRoad { to { stroke-dashoffset: 0; } }
+.sp-radar { position: absolute; left: 50%; top: 100%; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(217, 255, 63, 0.22), rgba(217, 255, 63, 0) 22%, transparent 100%); animation: spSweep 2.6s linear infinite; mix-blend-mode: screen; }
+@keyframes spSweep { to { transform: rotate(360deg); } }
+.sp-me { position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 6px rgba(217, 255, 63, 0.18), 0 0 24px rgba(217, 255, 63, 0.6); }
+.sp-drop { position: absolute; width: 0; height: 0; }
+.sp-drop img { position: absolute; left: -22px; top: -56px; width: 44px; height: 56px; object-fit: cover; border-radius: 10px; background: #f4f4f2; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 0 2px #fff; opacity: 0; animation: spFly var(--c) var(--d) var(--ease) infinite; }
+@keyframes spFly {
+  0% { opacity: 0; transform: translate(var(--fx), 240px) scale(0.6) rotate(-8deg); }
+  8% { opacity: 1; }
+  30% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0); }
+  70% { opacity: 1; transform: translate(0, 0) scale(1); }
+  82%, 100% { opacity: 0; transform: translate(0, 8px) scale(0.4); }
+}
+.sp-pinmark { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50% 50% 50% 0; background: var(--lime); transform: rotate(-45deg) scale(0); animation: spPin var(--c) var(--d) var(--ease) infinite; }
+.sp-pinmark::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--lime); opacity: 0; animation: spRing var(--c) var(--d) ease-out infinite; }
+@keyframes spPin { 0%, 26% { transform: rotate(-45deg) scale(0); } 32% { transform: rotate(-45deg) scale(1.3); } 38%, 86% { transform: rotate(-45deg) scale(1); } 96%, 100% { transform: rotate(-45deg) scale(0); } }
+@keyframes spRing { 0%, 30% { opacity: 0; transform: scale(0.4); } 34% { opacity: 0.9; } 55%, 100% { opacity: 0; transform: scale(2.2); } }
+.sp-load-txt { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px 18px; }
+.sp-load-txt b { font-size: 18px; font-weight: 850; letter-spacing: -0.02em; }
+.sp-load-txt b span { display: inline-block; color: var(--lime); animation: tipIn 0.35s var(--ease) both; }
+.sp-load-txt small { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sp-bar { height: 5px; margin-top: 8px; border-radius: 3px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.sp-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #b8e000, var(--lime)); box-shadow: 0 0 12px rgba(217, 255, 63, 0.6); transition: width 0.4s var(--ease); }
+/* results come in one after another */
+.sp > .sp-place { animation-delay: calc(var(--i, 0) * 0.08s + 0.1s); }
