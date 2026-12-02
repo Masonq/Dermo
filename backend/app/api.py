@@ -11,7 +11,7 @@ from .db import session
 from .models import Click, PricePoint, Product, Store
 from .normalize import CATEGORY_LABELS, COLOR_LABELS, LETTERS, NO_SIZE_CATS, SHOE_CATS
 
-app = FastAPI(title="Ulov", docs_url=None, redoc_url=None)
+app = FastAPI(title="Snizz", docs_url=None, redoc_url=None)
 
 
 def _stores(s) -> dict[int, Store]:

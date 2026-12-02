@@ -155,7 +155,7 @@ export default function ProfileSheet({ onDone }: { onDone?: () => void }) {
       </button>
       <button className="pf-reset pf-help" onClick={() => { onDone?.(); startTour() }}>
         <IconHelpCircle size={18} />
-        <span>Kako radi Ulov</span>
+        <span>Kako radi Snizz</span>
         <IconChevronRight size={18} />
       </button>
 

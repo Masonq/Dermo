@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ulov — logo varijante</title>
+<title>Snizz — logo varijante</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@500;700;800;900&family=Unbounded:wght@800;900&display=swap" rel="stylesheet" />
@@ -15,119 +15,101 @@
   .lead { color: var(--muted); margin: 6px 0 20px; font-size: 14px; line-height: 1.4; }
   .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); max-width: 1100px; }
   .v { background: var(--card); border-radius: 24px; padding: 18px; box-shadow: inset 0 0 0 1px #26262d; }
-  .tag { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--lime); color: #0b0b0d; font-weight: 900; font-size: 16px; }
+  .n { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--lime); color: #0b0b0d; font-weight: 900; font-size: 16px; flex-shrink: 0; }
   .vh { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
   .vh b { font-size: 17px; font-weight: 800; }
   .vh small { color: var(--muted); font-size: 12.5px; }
-  .hero { height: 150px; border-radius: 18px; background: radial-gradient(100% 120% at 0% 0%, rgba(217,255,63,0.08), transparent 60%), #0e0e11; display: grid; place-items: center; }
-  .row { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+  .hero { height: 150px; border-radius: 18px; background: radial-gradient(100% 120% at 0% 0%, rgba(217,255,63,0.08), transparent 60%), #0e0e11; display: grid; place-items: center; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
   .app { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
   .fav { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
-  .bar { flex: 1; height: 54px; border-radius: 14px; background: #0e0e11; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+  .bar { flex: 1; min-width: 0; height: 54px; border-radius: 14px; background: #0e0e11; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; gap: 8px; }
   .bar i { white-space: nowrap; font-style: normal; font-size: 11px; color: var(--muted); font-weight: 700; padding: 6px 9px; border-radius: 10px; background: #1d1d22; }
-  .light { background: #f4f3ef; }
   .note { margin-top: 12px; font-size: 13px; color: #c9c9cf; line-height: 1.45; }
-
-  /* A — hook u */
-  .wA { display: flex; align-items: flex-end; gap: 2px; font-weight: 900; letter-spacing: -0.06em; line-height: 0.8; }
-  /* B — sticker */
-  .wB { display: inline-block; padding: 10px 22px 14px; border-radius: 999px; background: var(--lime); color: #0b0b0d; font-family: Unbounded, Onest, sans-serif; font-weight: 900; letter-spacing: -0.04em; line-height: 1; transform: rotate(-6deg); box-shadow: 6px 6px 0 var(--red); }
-  /* C — strike */
-  .wC { position: relative; font-family: Unbounded, Onest, sans-serif; font-weight: 900; letter-spacing: -0.04em; line-height: 1; color: var(--ink); }
-  .wC::after { content: ''; position: absolute; left: -4%; right: -4%; top: 52%; height: 0.11em; background: var(--red); transform: rotate(-8deg); border-radius: 4px; }
-  /* D — target o */
-  .wD { display: flex; align-items: center; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
-  /* E — tag */
-  .wE { display: flex; align-items: center; gap: 10px; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
-  /* F — percent */
-  .wF { font-family: Unbounded, Onest, sans-serif; font-weight: 900; letter-spacing: -0.05em; line-height: 1; }
-  .wF em { font-style: normal; color: var(--lime); }
+  .w { font-weight: 900; letter-spacing: -0.05em; line-height: 1; white-space: nowrap; }
+  .u { font-family: Unbounded, Onest, sans-serif; }
+  .lime { color: var(--lime); } .red { color: var(--red); }
+  .stk { display: inline-block; padding: 10px 22px 14px; border-radius: 999px; background: var(--lime); color: #0b0b0d; transform: rotate(-6deg); box-shadow: 6px 6px 0 var(--red); }
+  .strike { position: relative; display: inline-block; }
+  .strike::after { content: ''; position: absolute; left: -4%; right: -4%; top: 54%; height: 0.11em; background: var(--red); transform: rotate(-8deg); border-radius: 4px; }
+  .inl { display: inline-flex; align-items: center; }
 </style>
 </head>
 <body>
-<h1>Ulov — novi logo</h1>
-<p class="lead">6 varijanti. U svakoj: veliki znak, ikonica aplikacije, mala ikonica (favicon) i kako izgleda u zaglavlju sajta. Domen: ulovi.rs</p>
-
+<h1>Snizz — logo</h1>
+<p class="lead">6 varijanti. U svakoj: znak, ikonica aplikacije, favicon i zaglavlje sajta. Domen: snizz.rs</p>
 <div class="grid">
 
-  <!-- A -->
+  <!-- 1: zz = price falling -->
   <section class="v">
-    <div class="vh"><span class="tag">1</span><div><b>Udica</b><br /><small>slovo „u“ je udica sa kukicom — „ulov“ = ono što si uhvatio</small></div></div>
-    <div class="hero">
-      <div class="wA" style="font-size: 78px">
-        <svg width="50" height="70" viewBox="0 0 50 70" aria-hidden="true"><circle cx="11" cy="9" r="6" fill="none" stroke="#d9ff3f" stroke-width="6"/><path d="M11 16 V46 A15 15 0 0 0 41 46 V30" fill="none" stroke="#d9ff3f" stroke-width="10" stroke-linecap="round"/><path d="M41 30 L32 41" stroke="#d9ff3f" stroke-width="8" stroke-linecap="round"/></svg><span>lov</span>
-      </div>
-    </div>
+    <div class="vh"><span class="n">1</span><div><b>Cena pada</b><br /><small>„zz“ — drugo „z“ se spušta u strelicu nadole: cena pada</small></div></div>
+    <div class="hero"><span class="w inl" style="font-size:74px">sni<svg width="96" height="62" viewBox="0 0 94 68" style="margin-left:4px"><path d="M4 10 H34 L4 48 H34 M44 10 H74 L44 48 H66 L86 62 M75 63 H87 V51" fill="none" stroke="#d9ff3f" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
     <div class="row">
-      <div class="app" style="background:#0b0b0d;box-shadow:inset 0 0 0 1px #2a2a31"><svg width="38" height="50" viewBox="0 0 50 70"><circle cx="11" cy="9" r="6" fill="none" stroke="#d9ff3f" stroke-width="6"/><path d="M11 16 V46 A15 15 0 0 0 41 46 V30" fill="none" stroke="#d9ff3f" stroke-width="10" stroke-linecap="round"/><path d="M41 30 L32 41" stroke="#d9ff3f" stroke-width="8" stroke-linecap="round"/></svg></div>
-      <div class="fav" style="background:#d9ff3f"><svg width="20" height="26" viewBox="0 0 50 70"><circle cx="11" cy="9" r="6" fill="none" stroke="#0b0b0d" stroke-width="7"/><path d="M11 16 V46 A15 15 0 0 0 41 46 V30" fill="none" stroke="#0b0b0d" stroke-width="12" stroke-linecap="round"/><path d="M41 30 L32 41" stroke="#0b0b0d" stroke-width="10" stroke-linecap="round"/></svg></div>
-      <div class="bar"><div class="wA" style="font-size:26px"><svg width="17" height="24" viewBox="0 0 50 70"><circle cx="11" cy="9" r="6" fill="none" stroke="#d9ff3f" stroke-width="6"/><path d="M11 16 V46 A15 15 0 0 0 41 46 V30" fill="none" stroke="#d9ff3f" stroke-width="10" stroke-linecap="round"/><path d="M41 30 L32 41" stroke="#d9ff3f" stroke-width="8" stroke-linecap="round"/></svg><span>lov</span></div><i>MUŠKARCI · XL</i></div>
+      <div class="app" style="background:#0b0b0d;box-shadow:inset 0 0 0 1px #2a2a31"><svg width="46" height="36" viewBox="0 0 94 68"><path d="M4 10 H34 L4 48 H34 M44 10 H74 L44 48 H66 L86 62 M75 63 H87 V51" fill="none" stroke="#d9ff3f" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="fav" style="background:#d9ff3f"><svg width="24" height="18" viewBox="0 0 94 68"><path d="M4 10 H34 L4 48 H34 M44 10 H74 L44 48 H66 L86 62 M75 63 H87 V51" fill="none" stroke="#0b0b0d" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="bar"><span class="w inl" style="font-size:25px">sni<svg width="33" height="21" viewBox="0 0 94 68" style="margin-left:2px"><path d="M4 10 H34 L4 48 H34 M44 10 H74 L44 48 H66 L86 62 M75 63 H87 V51" fill="none" stroke="#d9ff3f" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg></span><i>MUŠKARCI · XL</i></div>
     </div>
-    <p class="note">Najjača priča: ime + znak su jedno. Udica se pamti i radi kao ikonica.</p>
+    <p class="note">Najpametnija ideja: poslednje „z“ prelazi u strelicu nadole — cena pada. Pamti se i objašnjava šta je sajt.</p>
   </section>
 
-  <!-- B -->
+  <!-- 2: sticker -->
   <section class="v">
-    <div class="vh"><span class="tag">2</span><div><b>Stiker</b><br /><small>lajm nalepnica sa crvenom senkom — Gen-Z, kao merch</small></div></div>
-    <div class="hero"><span class="wB" style="font-size: 52px">ulov</span></div>
+    <div class="vh"><span class="n">2</span><div><b>Stiker</b><br /><small>lajm nalepnica sa crvenom senkom — kao merch</small></div></div>
+    <div class="hero"><span class="w u stk" style="font-size:48px">snizz</span></div>
     <div class="row">
-      <div class="app" style="background:#d9ff3f;box-shadow:inset -5px -5px 0 #ff3b1f"><span style="font-family:Unbounded,Onest;font-weight:900;font-size:22px;color:#0b0b0d;letter-spacing:-0.05em;transform:rotate(-6deg)">ulov</span></div>
-      <div class="fav" style="background:#d9ff3f"><span style="font-family:Unbounded,Onest;font-weight:900;font-size:17px;color:#0b0b0d;transform:rotate(-6deg)">u</span></div>
-      <div class="bar"><span class="wB" style="font-size:16px;padding:5px 11px 7px;box-shadow:3px 3px 0 #ff3b1f">ulov</span><i>MUŠKARCI · XL</i></div>
+      <div class="app" style="background:#d9ff3f;box-shadow:inset -5px -5px 0 #ff3b1f"><span class="w u" style="font-size:19px;color:#0b0b0d;transform:rotate(-6deg)">snizz</span></div>
+      <div class="fav" style="background:#d9ff3f"><span class="w u" style="font-size:17px;color:#0b0b0d;transform:rotate(-6deg)">s</span></div>
+      <div class="bar"><span class="w u stk" style="font-size:15px;padding:5px 11px 7px;box-shadow:3px 3px 0 #ff3b1f">snizz</span><i>MUŠKARCI · XL</i></div>
     </div>
     <p class="note">Najviše „brend za mlade“ — izgleda kao nalepnica na laptopu ili patikama.</p>
   </section>
 
-  <!-- C -->
+  <!-- 3: lightning zz -->
   <section class="v">
-    <div class="vh"><span class="tag">3</span><div><b>Precrtana cena</b><br /><small>ime je precrtano kao stara cena na etiketi</small></div></div>
-    <div class="hero"><span class="wC" style="font-size: 64px">ulov</span></div>
+    <div class="vh"><span class="n">3</span><div><b>Munja</b><br /><small>„zz“ su dve munje — brzo, glasno, flash-sale</small></div></div>
+    <div class="hero"><span class="w u inl" style="font-size:58px">sni<svg width="74" height="62" viewBox="0 0 74 62" style="margin-left:2px"><path d="M22 2 L4 34 H18 L12 60 L34 26 H20 L28 2 Z" fill="#d9ff3f"/><path d="M58 2 L40 34 H54 L48 60 L70 26 H56 L64 2 Z" fill="#ff3b1f"/></svg></span></div>
     <div class="row">
-      <div class="app" style="background:#0b0b0d;box-shadow:inset 0 0 0 1px #2a2a31"><span class="wC" style="font-size:22px">ulov</span></div>
-      <div class="fav" style="background:#ff3b1f"><span style="font-family:Unbounded,Onest;font-weight:900;font-size:17px;color:#fff">u</span></div>
-      <div class="bar"><span class="wC" style="font-size:22px">ulov</span><i>MUŠKARCI · XL</i></div>
+      <div class="app" style="background:#0b0b0d;box-shadow:inset 0 0 0 1px #2a2a31"><svg width="44" height="38" viewBox="0 0 74 62"><path d="M22 2 L4 34 H18 L12 60 L34 26 H20 L28 2 Z" fill="#d9ff3f"/><path d="M58 2 L40 34 H54 L48 60 L70 26 H56 L64 2 Z" fill="#ff3b1f"/></svg></div>
+      <div class="fav" style="background:#0b0b0d"><svg width="20" height="24" viewBox="0 0 38 62"><path d="M22 2 L4 34 H18 L12 60 L34 26 H20 L28 2 Z" fill="#d9ff3f"/></svg></div>
+      <div class="bar"><span class="w u inl" style="font-size:20px">sni<svg width="25" height="21" viewBox="0 0 74 62"><path d="M22 2 L4 34 H18 L12 60 L34 26 H20 L28 2 Z" fill="#d9ff3f"/><path d="M58 2 L40 34 H54 L48 60 L70 26 H56 L64 2 Z" fill="#ff3b1f"/></svg></span><i>MUŠKARCI · XL</i></div>
     </div>
-    <p class="note">Odmah govori „popust“. Minimalno, odlično radi u crno-belo i na štampi.</p>
+    <p class="note">Energija i brzina — „uhvati dok traje“. Jako upadljivo u TikTok videima.</p>
   </section>
 
-  <!-- D -->
+  <!-- 4: strike -->
   <section class="v">
-    <div class="vh"><span class="tag">4</span><div><b>Nišan</b><br /><small>„o“ je nišan — ciljaš tačno svoju veličinu</small></div></div>
-    <div class="hero">
-      <div class="wD" style="font-size: 76px"><span>ul</span><svg width="62" height="62" viewBox="0 0 62 62" style="margin:0 2px"><circle cx="31" cy="31" r="22" fill="none" stroke="#d9ff3f" stroke-width="9"/><circle cx="31" cy="31" r="6" fill="#ff3b1f"/><path d="M31 0 V12 M31 50 V62 M0 31 H12 M50 31 H62" stroke="#d9ff3f" stroke-width="6" stroke-linecap="round"/></svg><span>v</span></div>
-    </div>
+    <div class="vh"><span class="n">4</span><div><b>Precrtano</b><br /><small>ime precrtano kao stara cena na etiketi</small></div></div>
+    <div class="hero"><span class="w u strike" style="font-size:56px">snizz</span></div>
     <div class="row">
-      <div class="app" style="background:#0b0b0d;box-shadow:inset 0 0 0 1px #2a2a31"><svg width="44" height="44" viewBox="0 0 62 62"><circle cx="31" cy="31" r="22" fill="none" stroke="#d9ff3f" stroke-width="9"/><circle cx="31" cy="31" r="6" fill="#ff3b1f"/><path d="M31 0 V12 M31 50 V62 M0 31 H12 M50 31 H62" stroke="#d9ff3f" stroke-width="6" stroke-linecap="round"/></svg></div>
-      <div class="fav" style="background:#0b0b0d"><svg width="24" height="24" viewBox="0 0 62 62"><circle cx="31" cy="31" r="20" fill="none" stroke="#d9ff3f" stroke-width="11"/><circle cx="31" cy="31" r="8" fill="#ff3b1f"/></svg></div>
-      <div class="bar"><div class="wD" style="font-size:25px"><span>ul</span><svg width="21" height="21" viewBox="0 0 62 62"><circle cx="31" cy="31" r="22" fill="none" stroke="#d9ff3f" stroke-width="10"/><circle cx="31" cy="31" r="7" fill="#ff3b1f"/></svg><span>v</span></div><i>MUŠKARCI · XL</i></div>
+      <div class="app" style="background:#0b0b0d;box-shadow:inset 0 0 0 1px #2a2a31"><span class="w u strike" style="font-size:18px">snizz</span></div>
+      <div class="fav" style="background:#ff3b1f"><span class="w u" style="font-size:17px">s</span></div>
+      <div class="bar"><span class="w u strike" style="font-size:20px">snizz</span><i>MUŠKARCI · XL</i></div>
     </div>
-    <p class="note">Priča „lov na popuste“. Ikonica nišana je jasna i na najmanjoj veličini.</p>
+    <p class="note">Odmah govori „popust“. Minimalno, odlično i crno-belo i na štampi.</p>
   </section>
 
-  <!-- E -->
+  <!-- 5: tag -->
   <section class="v">
-    <div class="vh"><span class="tag">5</span><div><b>Etiketa 2.0</b><br /><small>sadašnja crvena etiketa, ali oštrija i sa rupicom-krugom</small></div></div>
-    <div class="hero">
-      <div class="wE" style="font-size: 70px"><svg width="58" height="58" viewBox="0 0 60 60"><path d="M6 10 Q6 6 10 6 H30 L54 30 Q56 32 54 34 L34 54 Q32 56 30 54 L6 30 Z" fill="#ff3b1f"/><circle cx="20" cy="20" r="5.5" fill="#0e0e11"/><path d="M24 36 L36 24" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="25" cy="26" r="2.8" fill="#fff"/><circle cx="35" cy="34" r="2.8" fill="#fff"/></svg><span>ulov</span></div>
-    </div>
+    <div class="vh"><span class="n">5</span><div><b>Etiketa</b><br /><small>crvena etiketa sa % ispred imena</small></div></div>
+    <div class="hero"><span class="w inl" style="font-size:66px;gap:10px"><svg width="56" height="56" viewBox="0 0 60 60"><path d="M6 10 Q6 6 10 6 H30 L54 30 Q56 32 54 34 L34 54 Q32 56 30 54 L6 30 Z" fill="#ff3b1f"/><circle cx="20" cy="20" r="5.5" fill="#0e0e11"/><path d="M24 36 L36 24" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="25" cy="26" r="2.8" fill="#fff"/><circle cx="35" cy="34" r="2.8" fill="#fff"/></svg>snizz</span></div>
     <div class="row">
       <div class="app" style="background:#ff3b1f"><svg width="40" height="40" viewBox="0 0 60 60"><path d="M6 10 Q6 6 10 6 H30 L54 30 Q56 32 54 34 L34 54 Q32 56 30 54 L6 30 Z" fill="#fff"/><circle cx="20" cy="20" r="5.5" fill="#ff3b1f"/><path d="M24 36 L36 24" stroke="#ff3b1f" stroke-width="4" stroke-linecap="round"/><circle cx="25" cy="26" r="2.8" fill="#ff3b1f"/><circle cx="35" cy="34" r="2.8" fill="#ff3b1f"/></svg></div>
       <div class="fav" style="background:#0b0b0d"><svg width="24" height="24" viewBox="0 0 60 60"><path d="M6 10 Q6 6 10 6 H30 L54 30 Q56 32 54 34 L34 54 Q32 56 30 54 L6 30 Z" fill="#ff3b1f"/><circle cx="20" cy="20" r="6" fill="#0b0b0d"/></svg></div>
-      <div class="bar"><div class="wE" style="font-size:24px;gap:6px"><svg width="22" height="22" viewBox="0 0 60 60"><path d="M6 10 Q6 6 10 6 H30 L54 30 Q56 32 54 34 L34 54 Q32 56 30 54 L6 30 Z" fill="#ff3b1f"/><circle cx="20" cy="20" r="5.5" fill="#0e0e11"/></svg><span>ulov</span></div><i>MUŠKARCI · XL</i></div>
+      <div class="bar"><span class="w inl" style="font-size:24px;gap:6px"><svg width="22" height="22" viewBox="0 0 60 60"><path d="M6 10 Q6 6 10 6 H30 L54 30 Q56 32 54 34 L34 54 Q32 56 30 54 L6 30 Z" fill="#ff3b1f"/><circle cx="20" cy="20" r="5.5" fill="#0e0e11"/></svg>snizz</span><i>MUŠKARCI · XL</i></div>
     </div>
-    <p class="note">Najsigurnija: zadržava prepoznatljivost, samo modernija, sa znakom %.</p>
+    <p class="note">Najsigurnija: zadržava sadašnju etiketu, samo sa novim imenom.</p>
   </section>
 
-  <!-- F -->
+  <!-- 6: snizz% -->
   <section class="v">
-    <div class="vh"><span class="tag">6</span><div><b>ulov%</b><br /><small>široki „Unbounded“ font i lajm procenat na kraju</small></div></div>
-    <div class="hero"><span class="wF" style="font-size: 58px">ulov<em>%</em></span></div>
+    <div class="vh"><span class="n">6</span><div><b>snizz%</b><br /><small>široki font i lajm procenat na kraju</small></div></div>
+    <div class="hero"><span class="w u" style="font-size:52px">snizz<span class="lime">%</span></span></div>
     <div class="row">
-      <div class="app" style="background:#d9ff3f"><span style="font-family:Unbounded,Onest;font-weight:900;font-size:30px;color:#0b0b0d">%</span></div>
-      <div class="fav" style="background:#0b0b0d"><span style="font-family:Unbounded,Onest;font-weight:900;font-size:18px;color:#d9ff3f">%</span></div>
-      <div class="bar"><span class="wF" style="font-size:20px">ulov<em>%</em></span><i>MUŠKARCI · XL</i></div>
+      <div class="app" style="background:#d9ff3f"><span class="w u" style="font-size:30px;color:#0b0b0d">%</span></div>
+      <div class="fav" style="background:#0b0b0d"><span class="w u lime" style="font-size:18px">%</span></div>
+      <div class="bar"><span class="w u" style="font-size:19px">snizz<span class="lime">%</span></span><i>MUŠKARCI · XL</i></div>
     </div>
-    <p class="note">Najjednostavnije i najsavremenije (stil tech/fashion startapa). Procenat = sniženje.</p>
+    <p class="note">Najčistije, stil tech/fashion startapa. Procenat = sniženje.</p>
   </section>
 
 </div>

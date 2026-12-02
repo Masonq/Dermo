@@ -42,7 +42,7 @@ export default function Onboarding({ edit = false, onDone }: { edit?: boolean; o
             <em>Samo u tvojoj veličini.</em>
           </h1>
           <p className="lead">
-            Zara, Reserved, Sinsay, Buzz, Sport Vision i druge — na jednom mestu. Ulov pokazuje samo ono što još ima u
+            Zara, Reserved, Sinsay, Buzz, Sport Vision i druge — na jednom mestu. Snizz pokazuje samo ono što još ima u
             tvojoj veličini i proverava da li je popust pravi.
           </p>
           {meta && meta.sale > 0 && (

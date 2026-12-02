@@ -312,7 +312,7 @@ export default function Feed({ shelf }: { shelf: string }) {
                 ? "Poslednji komadi"
                 : trendKey
                   ? trendName
-                  : "Ulov dana"}
+                  : "Popusti dana"}
             </h1>
             <p className="sub">
               {pulse && pulse.new > 0 && !shelf ? (

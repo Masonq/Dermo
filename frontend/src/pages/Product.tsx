@@ -44,9 +44,9 @@ export default function Product() {
   }, [id]);
 
   useEffect(() => {
-    if (it) document.title = `${it.b} ${it.t} −${it.d}% — Ulov`;
+    if (it) document.title = `${it.b} ${it.t} −${it.d}% — Snizz`;
     return () => {
-      document.title = "Ulov — svi popusti u tvojoj veličini";
+      document.title = "Snizz — svi popusti u tvojoj veličini";
     };
   }, [it]);
 
@@ -85,7 +85,7 @@ export default function Product() {
     try {
       const r = await fetch(`/api/share/${it.id}.png`);
       const blob = await r.blob();
-      const file = new File([blob], `ulov-${it.id}.png`, { type: "image/png" });
+      const file = new File([blob], `snizz-${it.id}.png`, { type: "image/png" });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
@@ -288,7 +288,7 @@ export default function Product() {
             {storyBusy ? "Pravimo sliku…" : "Podeli u Stories"}
           </button>
           <p className="fine">
-            Kupovina, dostava i povrat — na sajtu prodavnice. Ulov ne naplaćuje
+            Kupovina, dostava i povrat — na sajtu prodavnice. Snizz ne naplaćuje
             ništa.
           </p>
 

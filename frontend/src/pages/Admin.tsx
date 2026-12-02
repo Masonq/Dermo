@@ -51,7 +51,7 @@ export default function Admin() {
     if (ok) load()
   }, [ok, load])
   useEffect(() => {
-    document.title = 'Ulov — админка'
+    document.title = 'Snizz — админка'
   }, [])
 
   if (!ok)

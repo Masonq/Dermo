@@ -24,7 +24,7 @@ type Step = {
 };
 
 const STEPS: Step[] = [
-  { title: "Kako radi Ulov", text: "Popusti iz svih prodavnica, samo u tvojoj veličini. Pokazaćemo ti sve za 30 sekundi." },
+  { title: "Kako radi Snizz", text: "Popusti iz svih prodavnica, samo u tvojoj veličini. Pokazaćemo ti sve za 30 sekundi." },
   {
     t: "modes",
     title: "Dve lente",
@@ -40,7 +40,7 @@ const STEPS: Step[] = [
   { t: "autfit", title: "Autfit", text: "Izaberi stil, sezonu i budžet — složimo ceo look od stvari na popustu. Svaku stvar možeš da zameniš." },
   { t: "fav", title: "Omiljeno", text: "Sve sačuvano je ovde. Odmah vidiš šta je dodatno pojeftinilo." },
   { t: "me", title: "Tvoje veličine", text: "Pol i veličine menjaš ovde, kad hoćeš. Tu je i ovaj vodič, ako zatreba." },
-  { title: "Spremno!", text: "Srećan ulov." },
+  { title: "Spremno!", text: "Srećan šoping." },
 ];
 
 const visible = (el: Element) => {
@@ -192,7 +192,7 @@ export default function Tour() {
       className={"tour" + (out ? " out" : "") + (centered ? " c" : "")}
       onClick={next}
       role="dialog"
-      aria-label="Vodič kroz Ulov"
+      aria-label="Vodič kroz Snizz"
     >
       <div className="tour-veil" />
       <div
@@ -222,7 +222,7 @@ export default function Tour() {
               <span style={{ ["--k" as string]: 1 }}><IconCards size={24} /></span>
               <span style={{ ["--k" as string]: 2 }}><IconHanger size={24} /></span>
               <span style={{ ["--k" as string]: 3 }}><IconHeart size={24} /></span>
-              <b>ulov</b>
+              <b>snizz</b>
             </div>
           ) : (
             <div className="tour-burst">

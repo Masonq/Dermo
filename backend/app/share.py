@@ -51,7 +51,7 @@ def _photo(url: str) -> Image.Image | None:
 
 def story_png(p, store, site: str) -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
-    out = CACHE / f"{p.id}-{round(p.price)}.png"
+    out = CACHE / f"s2-{p.id}-{round(p.price)}.png"  # s2: Snizz branding
     if out.exists():
         return out
     img = Image.new("RGB", (W, H), BG)
@@ -64,7 +64,7 @@ def story_png(p, store, site: str) -> Path:
     td.ellipse((13, 13, 23, 23), fill=BG)
     tag = tag.rotate(8, resample=Image.BICUBIC)
     img.paste(tag, (70, 90), tag)
-    d.text((140, 86), "ulov", font=_font(62, 820), fill=INK)
+    d.text((140, 86), "snizz", font=_font(62, 820), fill=INK)
     d.text((W - 72, 104), "popusti u tvojoj veličini", font=_font(30, 560), fill=MUTED, anchor="ra")
 
     # photo card

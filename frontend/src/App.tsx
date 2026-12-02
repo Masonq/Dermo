@@ -126,7 +126,7 @@ export default function App() {
     <MetaCtx.Provider value={meta}>
       <header className="top">
         <div className="top-in">
-          <Link to="/" className="brand" aria-label="Ulov — početna">
+          <Link to="/" className="brand" aria-label="Snizz — početna">
             <Logo />
           </Link>
           <nav className="top-nav">
@@ -178,7 +178,7 @@ export default function App() {
         <footer className="foot">
           <Logo small />
           <p>
-            Ulov skuplja popuste iz online prodavnica u Srbiji i proverava da li
+            Snizz skuplja popuste iz online prodavnica u Srbiji i proverava da li
             je cena zaista pala. Kupovina se obavlja na sajtu prodavnice.
           </p>
           {meta?.updated && (
