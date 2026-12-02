@@ -121,7 +121,7 @@ export default function Swipe() {
           )}
         </span>
         {count.all >= 5 && (
-          <Link to="/?za=1" className="zchip on sm">
+          <Link to="/" className="zchip on sm">
             Moj „Za tebe“ →
           </Link>
         )}
@@ -133,7 +133,7 @@ export default function Swipe() {
           <div className="empty">
             <h3>Prošao si sve!</h3>
             <p>Nove stvari na popustu stižu dva puta dnevno.</p>
-            <Link to="/?za=1" className="primary">
+            <Link to="/" className="primary">
               Pogledaj „Za tebe“
             </Link>
           </div>

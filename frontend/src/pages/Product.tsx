@@ -35,7 +35,11 @@ export default function Product() {
       .catch(() => setErr(true));
   }, [id, profile]);
   useEffect(() => {
-    if (id) ev("view", Number(id));
+    if (!id) return;
+    ev("view", Number(id));
+    // stayed on the item for a while = real interest
+    const t = setTimeout(() => ev("dwell", Number(id)), 8000);
+    return () => clearTimeout(t);
   }, [id]);
 
   useEffect(() => {

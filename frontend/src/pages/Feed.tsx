@@ -9,7 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { api, type Card, type Trend } from "../api";
 import { useMeta } from "../App";
 import {
@@ -25,7 +25,7 @@ import Masonry, { useCols } from "../components/Masonry";
 import { CardSkeleton } from "../components/ProductCard";
 import Stories from "../components/Stories";
 import { setProfile, sizeParams, useProfile } from "../state";
-import { getTaste, hasTaste } from "../track";
+import { resetSeen, visitor } from "../track";
 
 export const FILTER_KEYS = [
   "cat",
@@ -71,8 +71,14 @@ export default function Feed({ shelf }: { shelf: string }) {
   const profile = useProfile();
   const [sp, setSp] = useSearchParams();
   const base = useFeedQuery(shelf);
-  const mode: Mode =
-    sp.get("za") === "1" ? "you" : sp.get("hit") ? "hit" : "all";
+  // the personal feed is the default; "Sve" is every deal by discount
+  const mode: Mode = shelf
+    ? "all"
+    : sp.get("hit")
+      ? "hit"
+      : sp.get("sve") === "1" || sp.get("sort")
+        ? "all"
+        : "you";
   const key = base.toString() + "|" + mode;
   const [items, setItems] = useState<Card[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -108,7 +114,9 @@ export default function Feed({ shelf }: { shelf: string }) {
     const n = new URLSearchParams(sp);
     n.delete("za");
     n.delete("hit");
-    if (m === "you") n.set("za", "1");
+    n.delete("sve");
+    n.delete("sort");
+    if (m === "all") n.set("sve", "1");
     if (m === "hit") n.set("hit", "1");
     setSp(n, { replace: true });
   };
@@ -116,20 +124,15 @@ export default function Feed({ shelf }: { shelf: string }) {
   const load = useCallback(
     (pageNo: number, have: Card[]) => {
       if (mode === "you") {
-        const t = getTaste();
-        return api
-          .foryou({
-            g: base.get("g"),
-            letter: base.get("letter"),
-            shoe: base.get("shoe"),
-            waist: base.get("waist"),
-            b: t.b,
-            c: t.c,
-            col: t.col,
-            ex: have.map((c) => c.id).slice(-380),
-            per: 24,
-          })
-          .then((r) => ({ items: r.items, total: -1 }));
+        const body: Record<string, unknown> = {
+          v: visitor,
+          ex: have.map((c) => c.id).slice(-580),
+          per: 24,
+        };
+        base.forEach((val, k) => {
+          if (k !== "sort" && k !== "page" && k !== "shelf") body[k] = val;
+        });
+        return api.foryou(body).then((r) => ({ items: r.items, total: -1 }));
       }
       const qq = new URLSearchParams(base);
       qq.set("page", String(pageNo));
@@ -140,6 +143,7 @@ export default function Feed({ shelf }: { shelf: string }) {
 
   useEffect(() => {
     const id = ++req.current;
+    resetSeen();
     setLoading(true);
     setDone(false);
     setPage(1);
@@ -158,7 +162,7 @@ export default function Feed({ shelf }: { shelf: string }) {
 
   // extra blocks for the plain feed
   const plain =
-    !shelf && mode === "all" && FILTER_KEYS.every((k) => !sp.get(k));
+    !shelf && mode !== "hit" && FILTER_KEYS.every((k) => !sp.get(k));
   const sizeKey = (() => {
     const s = sizeParams(profile);
     if (profile) s.set("g", profile.g);
@@ -352,16 +356,16 @@ export default function Feed({ shelf }: { shelf: string }) {
         {!shelf && (
           <div className="modes">
             <button
-              className={mode === "all" ? "on" : ""}
-              onClick={() => setMode("all")}
-            >
-              Sve
-            </button>
-            <button
               className={mode === "you" ? "on" : ""}
               onClick={() => setMode("you")}
             >
               Za tebe
+            </button>
+            <button
+              className={mode === "all" ? "on" : ""}
+              onClick={() => setMode("all")}
+            >
+              Sve
             </button>
             <button
               className={mode === "hit" ? "on" : ""}
@@ -370,12 +374,6 @@ export default function Feed({ shelf }: { shelf: string }) {
               Hitovi
             </button>
           </div>
-        )}
-        {mode === "you" && !hasTaste() && (
-          <Link to="/swipe" className="note">
-            „Za tebe“ se uči iz tvojih srca i swipe-ova. Odradi par swipe-ova da
-            bude tačniji →
-          </Link>
         )}
         {shelf === "last" && (
           <p className="hint">
@@ -407,15 +405,15 @@ export default function Feed({ shelf }: { shelf: string }) {
           </label>
         )}
 
-        {mode !== "you" && (
+        {
           <CatRail
             base={base}
             selected={cats}
             onChange={(v) => upd("cat", v.join(","))}
           />
-        )}
+        }
 
-        {mode !== "you" && (
+        {
           <div className="toolbar">
             {trendKey && (
               <button className="tool on" onClick={() => upd("trend", "")}>
@@ -445,24 +443,26 @@ export default function Feed({ shelf }: { shelf: string }) {
             >
               <IconRosetteDiscountCheck size={18} /> Bez lažnih
             </button>
-            <label className="tool sort">
-              <IconArrowsSort size={18} />
-              <select
-                value={sort}
-                onChange={(e) =>
-                  upd("sort", e.target.value === "top" ? "" : e.target.value)
-                }
-                aria-label="Sortiranje"
-              >
-                {SORTS.map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {mode === "all" && (
+              <label className="tool sort">
+                <IconArrowsSort size={18} />
+                <select
+                  value={sort}
+                  onChange={(e) =>
+                    upd("sort", e.target.value === "top" ? "" : e.target.value)
+                  }
+                  aria-label="Sortiranje"
+                >
+                  {SORTS.map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
-        )}
+        }
       </section>
 
       <div className="stream">

@@ -3,14 +3,14 @@ import {
   IconHeartFilled,
   IconRosetteDiscountCheckFilled,
 } from "@tabler/icons-react";
-import { memo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import QuickView from "./QuickView";
 import { rsdShort, type Card } from "../api";
 import { useMeta } from "../App";
 import { toggleFav, useFavs } from "../state";
-import { ev, learn } from "../track";
+import { ev, learn, watchSeen } from "../track";
 
 export function StoreTag({
   slug,
@@ -55,7 +55,7 @@ export function FavButton({
         if (added) {
           ev("fav", id);
           if (card) learn(card, true);
-        }
+        } else ev("unfav", id);
         setPop((x) => x + 1);
       }}
     >
@@ -87,6 +87,8 @@ function ProductCard({
   const [burst, setBurst] = useState(0);
   const [quick, setQuick] = useState(false);
   const nav = useNavigate();
+  const self = useRef<HTMLAnchorElement>(null);
+  useEffect(() => watchSeen(self.current, c.id), [c.id]);
   const gest = useRef({
     t: 0 as ReturnType<typeof setTimeout> | 0,
     long: false,
@@ -106,6 +108,7 @@ function ProductCard({
   return (
     <>
       <Link
+        ref={self}
         to={to}
         className={"card" + (gone ? " gone" : "")}
         style={{

@@ -1,4 +1,4 @@
-/** Anonymous visitor id, light event tracking and the taste profile built from swipes and hearts. */
+/** Anonymous visitor id (browser storage + cookie) and the implicit signals the personal feed learns from. */
 import type { Card } from './api'
 
 function ls<T>(k: string, d: T): T {
@@ -23,10 +23,15 @@ export const visitor: string = (() => {
     v = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6)
     save('ulov.v', v)
   }
+  try {
+    document.cookie = `uv=${v}; max-age=${60 * 60 * 24 * 400}; path=/; samesite=lax`
+  } catch {
+    /* ignore */
+  }
   return v
 })()
 
-export function ev(k: 'visit' | 'view' | 'fav' | 'click' | 'like' | 'skip' | 'share', id?: number) {
+export function ev(k: 'visit' | 'view' | 'dwell' | 'fav' | 'unfav' | 'click' | 'like' | 'skip' | 'share', id?: number) {
   try {
     const body = JSON.stringify({ k, id, v: visitor })
     if (navigator.sendBeacon) navigator.sendBeacon('/api/ev', new Blob([body], { type: 'application/json' }))
@@ -34,6 +39,69 @@ export function ev(k: 'visit' | 'view' | 'fav' | 'click' | 'like' | 'skip' | 'sh
   } catch {
     /* never break the page for stats */
   }
+}
+
+// ---------- cards seen on screen (batched) ----------
+const seenQ = new Set<number>()
+const seenOnce = new Set<number>()
+function flushSeen() {
+  if (!seenQ.size) return
+  const body = JSON.stringify({ k: 'seen', v: visitor, ids: [...seenQ] })
+  seenQ.clear()
+  try {
+    if (navigator.sendBeacon) navigator.sendBeacon('/api/evs', new Blob([body], { type: 'application/json' }))
+    else fetch('/api/evs', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true })
+  } catch {
+    /* ignore */
+  }
+}
+if (typeof window !== 'undefined') {
+  setInterval(flushSeen, 5000)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushSeen())
+  window.addEventListener('pagehide', flushSeen)
+}
+const timers = new Map<Element, ReturnType<typeof setTimeout>>()
+const io =
+  typeof IntersectionObserver !== 'undefined'
+    ? new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            const id = Number((e.target as HTMLElement).dataset.pid)
+            if (e.isIntersecting) {
+              if (!timers.has(e.target))
+                timers.set(
+                  e.target,
+                  setTimeout(() => {
+                    timers.delete(e.target)
+                    // one "seen" per card per page view is enough
+                    if (!seenOnce.has(id)) {
+                      seenOnce.add(id)
+                      seenQ.add(id)
+                    }
+                  }, 900),
+                )
+            } else {
+              clearTimeout(timers.get(e.target))
+              timers.delete(e.target)
+            }
+          }
+        },
+        { threshold: 0.6 },
+      )
+    : null
+/** Count a card as seen once it stays mostly on screen for about a second. */
+export function watchSeen(el: HTMLElement | null, id: number) {
+  if (!el || !io) return () => {}
+  el.dataset.pid = String(id)
+  io.observe(el)
+  return () => {
+    io.unobserve(el)
+    clearTimeout(timers.get(el))
+    timers.delete(el)
+  }
+}
+export function resetSeen() {
+  seenOnce.clear()
 }
 
 export function visitOncePerDay() {

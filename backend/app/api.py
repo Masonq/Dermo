@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime, timedelta
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from sqlalchemy import and_, func, or_, select, update
 
@@ -386,7 +386,7 @@ def pulse(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
 @app.post("/api/ev")
 def event(body: dict = Body(...)):
     kind = str(body.get("k", ""))[:10]
-    if kind not in ("visit", "view", "fav", "click", "like", "skip", "share"):
+    if kind not in ("visit", "view", "dwell", "fav", "unfav", "click", "like", "skip", "share"):
         return {"ok": False}
     pid = body.get("id")
     with session() as s:
@@ -416,46 +416,41 @@ def trending(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
 
 
 @app.post("/api/foryou")
-def foryou(body: dict = Body(...)):
-    """'Za tebe': items ranked by the visitor's taste (built in the browser from likes and skips)."""
-    from sqlalchemy import case, literal
+def foryou(request: Request, body: dict = Body(...)):
+    """Personal feed: ranked by what this visitor actually does on the site (see personal.py)."""
+    from . import personal
 
     g = str(body.get("g", ""))
     per = max(6, min(40, int(body.get("per", 24))))
-    ex = [int(x) for x in (body.get("ex") or [])[:400] if isinstance(x, int)]
+    ex = [int(x) for x in (body.get("ex") or [])[:600] if isinstance(x, int)]
+    visitor = str(body.get("v") or request.cookies.get("uv") or "")[:24]
+    f = {k: str(body.get(k) or "") for k in ("cat", "store", "brand", "color", "q", "trend")}
+    num = {k: int(body.get(k) or 0) for k in ("pmin", "pmax", "disc", "honest", "hit")}
     with session() as s:
         w, mine, stores = _where(s, g, letter=str(body.get("letter", "")), shoe=str(body.get("shoe", "")),
-                                 waist=str(body.get("waist", "")))
+                                 waist=str(body.get("waist", "")), **f, **num)
         if ex:
             w.append(Product.id.not_in(ex))
-        sc = Product.discount / 100.0 * 0.8 + case((Product.hit.is_(True), 0.35), else_=0.0)
-        for field, key in ((func.lower(Product.brand), "b"), (Product.category, "c"), (Product.color, "col")):
-            weights = body.get(key) or {}
-            for k, v in list(weights.items())[:30]:
-                try:
-                    v = max(-1.5, min(1.5, float(v)))
-                except (TypeError, ValueError):
-                    continue
-                sc = sc + case((field == (k.lower() if key == "b" else k), literal(v)), else_=0.0)
-        if s.bind.dialect.name == "postgresql":
-            sc = sc + func.random() * 0.35
-        rows = s.scalars(select(Product).where(*w).order_by(sc.desc()).limit(per * 3)).all()
-        # keep it varied: the same brand + category at most twice per page
-        out, seen = [], {}
-        for p in rows:
-            k = (p.brand.lower(), p.category)
-            if seen.get(k, 0) >= 2:
-                continue
-            seen[k] = seen.get(k, 0) + 1
-            out.append(p)
-            if len(out) >= per:
-                break
-        for p in rows:
-            if len(out) >= per:
-                break
-            if p not in out:
-                out.append(p)
-        return {"items": [_card(p, stores[p.store_id], mine) for p in out]}
+        pool = s.scalars(select(Product).where(*w).order_by(Product.discount.desc(), Product.id.desc()).limit(2500)).all()
+        t = personal.taste(s, visitor)
+        pop = personal.popularity(s)
+        out = personal.rank(pool, t, pop, per, seed=f"{visitor}:{date.today()}:{len(ex)}")
+        return {"items": [_card(p, stores[p.store_id], mine) for p in out], "total": -1}
+
+
+@app.post("/api/evs")
+def events_batch(body: dict = Body(...)):
+    """Batched signals from the feed (cards seen on screen)."""
+    kind = str(body.get("k", ""))
+    if kind not in ("seen",):
+        return {"ok": False}
+    v = str(body.get("v", ""))[:24]
+    ids = [int(x) for x in (body.get("ids") or [])[:200] if isinstance(x, int)]
+    if not v or not ids:
+        return {"ok": True}
+    with session() as s:
+        s.add_all([Event(kind=kind, product_id=i, visitor=v) for i in ids])
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- outfit builder
