@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime, timedelta
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import Body, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from sqlalchemy import String, and_, func, or_, select, update
 
@@ -319,6 +319,30 @@ def in_store(pid: int, size: str = ""):
     return stock.check(slug, url, ext, size[:12])
 
 
+@app.post("/api/stock/plan")
+def stock_plan(body: dict = Body(...)):
+    """Favourites → which physical shops (grouped by place) have them in the visitor's sizes."""
+    from . import stock
+
+    try:
+        ids = [int(x) for x in (body.get("ids") or [])][:60]
+    except (TypeError, ValueError):
+        raise HTTPException(400)
+    mine = set(_my_tokens(str(body.get("letter", "")), str(body.get("shoe", "")), str(body.get("waist", ""))))
+    rows = []
+    with session() as s:
+        stores = _stores(s)
+        for p in s.scalars(select(Product).where(Product.id.in_(ids))):
+            if not p.active:
+                continue
+            size = next((x["l"] for x in (p.sizes or []) if mine & set(x.get("t") or [])), "")
+            if not size and p.category not in NO_SIZE_CATS:
+                size = str(body.get("shoe") if p.category in SHOE_CATS else body.get("waist") if p.category == "farmerke" and body.get("waist") else body.get("letter") or "")
+            st = stores[p.store_id]
+            rows.append((p.id, st.slug, st.name, p.url, p.ext_id, size))
+    return stock.plan(rows)
+
+
 @app.get("/api/item/{pid}")
 def item(pid: int, letter: str = "", shoe: str = "", waist: str = ""):
     with session() as s:
@@ -399,7 +423,6 @@ def sitemap():
 
 # ====================================================================== youth feed
 
-from fastapi import Body  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
 
 from .models import Event, Rule  # noqa: E402

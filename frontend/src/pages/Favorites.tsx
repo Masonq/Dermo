@@ -1,9 +1,10 @@
-import { IconHeart } from "@tabler/icons-react";
+import { IconHeart, IconMapPin } from "@tabler/icons-react";
 import { useEffect, useMemo, useState } from "react";
 import { useMeta } from "../App";
 import { Link } from "react-router-dom";
 import { api, rsdShort, type Card } from "../api";
 import ProductCard, { CardSkeleton } from "../components/ProductCard";
+import ShopPlan from "../components/ShopPlan";
 import { sizeParams, useFavs, useProfile } from "../state";
 
 export default function Favorites() {
@@ -11,8 +12,9 @@ export default function Favorites() {
   const profile = useProfile();
   const meta = useMeta();
   const [items, setItems] = useState<Card[] | null>(null);
-  const [only, setOnly] = useState<"all" | "cheaper">("all");
-  const [byShop, setByShop] = useState(false);
+  const [only, setOnly] = useState<"all" | "cheaper" | "shops">(
+    () => (new URLSearchParams(location.search).get("v") === "radnje" ? "shops" : "all"),
+  );
   const ids = useMemo(() => favs.map((f) => f.id), [favs]);
   const idKey = ids.join(",");
 
@@ -35,11 +37,7 @@ export default function Favorites() {
   );
   const shown = only === "cheaper" ? cheaper : (items ?? []);
   const groups: [string, Card[]][] = [];
-  if (byShop) {
-    const m = new Map<string, Card[]>();
-    for (const c of shown) m.set(c.s, [...(m.get(c.s) ?? []), c]);
-    groups.push(...[...m.entries()].sort((a, b) => b[1].length - a[1].length));
-  } else if (shown.length) groups.push(["", shown]);
+  if (only !== "shops" && shown.length) groups.push(["", shown]);
 
   return (
     <div className="feed">
@@ -91,13 +89,13 @@ export default function Favorites() {
             >
               Pojeftinilo <small>{cheaper.length}</small>
             </button>
+            <button
+              className={only === "shops" ? "on" : ""}
+              onClick={() => setOnly("shops")}
+            >
+              <IconMapPin size={15} /> U radnjama
+            </button>
           </div>
-          <button
-            className={"zchip" + (byShop ? " on" : "")}
-            onClick={() => setByShop((v) => !v)}
-          >
-            Po prodavnicama
-          </button>
         </div>
       )}
       {items === null && favs.length > 0 && (
@@ -114,6 +112,9 @@ export default function Favorites() {
             <p>Čim cena neke sačuvane stvari padne, biće ovde.</p>
           </div>
         )}
+      {only === "shops" && items && items.length > 0 && (
+        <ShopPlan items={items.filter((c) => c.active !== false)} profile={profile} />
+      )}
       {groups.map(([slug, list]) => (
         <section key={slug || "all"} className="fav-group">
           {slug && (

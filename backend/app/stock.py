@@ -101,7 +101,7 @@ def _nb(slug: str, url: str, size: str) -> dict:
         if sizes is None:
             return {"ok": False}
         res = {"ok": True, "sizes": list(sizes), "size": "", "stores": []}
-        key = norm_size(size)
+        key = norm_size(size) or (next(iter(sizes)) if len(sizes) == 1 else "")
         if not sizes:
             return res  # only sold online
         if key not in sizes:
@@ -155,7 +155,7 @@ def _lpp(url: str, sku: str, size: str) -> dict:
         if not p or not p["base"]:
             return {"ok": False}
         res = {"ok": True, "sizes": list(p["sizes"]), "size": "", "stores": []}
-        key = norm_size(size)
+        key = norm_size(size) or (next(iter(p["sizes"])) if len(p["sizes"]) == 1 else "")
         if key not in p["sizes"]:
             return res
         res["size"] = key
@@ -166,7 +166,7 @@ def _lpp(url: str, sku: str, size: str) -> dict:
         for s in ((data.get("content") or {}).get("availability") or []):
             city = re.sub(r"^\d{5}\s*", "", s.get("city") or "").split("-")[0].strip()
             res["stores"].append({
-                "name": (s.get("name") or "").title(), "city": city, "addr": s.get("street") or "",
+                "name": " ".join(w if len(w) <= 2 and w.isupper() else w.capitalize() for w in (s.get("name") or "").split()), "city": city, "addr": s.get("street") or "",
                 "lat": s.get("lat"), "lng": s.get("lng"), "hours": "",
                 "phone": re.sub(r"^\D+", "", s.get("phone") or ""), "few": (s.get("avv") or 0) <= 1,
             })
@@ -184,3 +184,82 @@ def check(slug: str, url: str, ext_id: str, size: str) -> dict:
             return None
 
     return _cached((slug, url, norm_size(size)), go) or {"ok": False}
+
+
+# ------------------------------------------------------------------ shopping plan for favourites
+CHAIN_WORDS = re.compile(r"\b(sport ?vision|megastore|buzz|reserved|cropp|mohito|sinsay|house|shop|store|multibrend)\b", re.I)
+
+
+def _km(a, b) -> float:
+    import math
+
+    dlat, dlng = math.radians(b[0] - a[0]), math.radians(b[1] - a[1])
+    x = math.sin(dlat / 2) ** 2 + math.cos(math.radians(a[0])) * math.cos(math.radians(b[0])) * math.sin(dlng / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(x))
+
+
+def _place_name(stores: list[dict]) -> str:
+    from collections import Counter
+
+    names = []
+    for s in stores:
+        n = re.sub(r"\s+", " ", CHAIN_WORDS.sub(" ", s["name"])).strip(" -·")
+        if n and n.lower() != (s["city"] or "").lower():
+            names.append(n)
+    if names:
+        return Counter(names).most_common(1)[0][0]
+    return stores[0]["addr"] or stores[0]["city"]
+
+
+def plan(rows: list[tuple]) -> dict:
+    """rows: (product id, shop slug, shop name, url, ext id, size). Asks every shop in parallel, then groups the
+    physical shops that are next to each other (one mall = one place) and picks the fewest places for everything."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        results = list(ex.map(lambda r: (r, check(r[1], r[3], r[4], r[5])), rows))
+    shops: dict = {}  # (chain, name, addr) -> shop with items
+    online, unsupported, failed = [], [], []
+    for (pid, slug, chain, *_), res in results:
+        if res.get("unsupported"):
+            unsupported.append(pid)
+            continue
+        if not res.get("ok"):
+            failed.append(pid)
+            continue
+        if not res.get("stores"):
+            online.append(pid)
+            continue
+        for st in res["stores"]:
+            k = (chain, st["name"], st["addr"])
+            sh = shops.setdefault(k, {**st, "chain": chain, "slug": slug, "items": []})
+            sh["items"].append({"id": pid, "size": res.get("size") or "", "few": st.get("few", False)})
+    # one place = shops within ~350 m of each other (the same mall or street corner)
+    places: list[dict] = []
+    for sh in sorted(shops.values(), key=lambda x: -len(x["items"])):
+        here = None
+        if sh.get("lat") and sh.get("lng"):
+            for pl in places:
+                if pl["lat"] and _km((pl["lat"], pl["lng"]), (sh["lat"], sh["lng"])) < 0.35:
+                    here = pl
+                    break
+        if here is None:
+            here = {"lat": sh.get("lat"), "lng": sh.get("lng"), "city": sh["city"], "shops": []}
+            places.append(here)
+        here["shops"].append(sh)
+    for pl in places:
+        pl["name"] = _place_name(pl["shops"])
+        pl["addr"] = pl["shops"][0]["addr"]
+        pl["ids"] = sorted({i["id"] for sh in pl["shops"] for i in sh["items"]})
+    places.sort(key=lambda p: (-len(p["ids"]), 0 if p["city"] == "Beograd" else 1, p["name"]))
+    # fewest places that cover everything that is in a shop (greedy set cover)
+    left = {i for p in places for i in p["ids"]}
+    route = []
+    while left:
+        best = max(range(len(places)), key=lambda k: len(left & set(places[k]["ids"])))
+        got = left & set(places[best]["ids"])
+        if not got:
+            break
+        route.append(best)
+        left -= got
+    return {"places": places, "route": route, "online": online, "unsupported": unsupported, "failed": failed}

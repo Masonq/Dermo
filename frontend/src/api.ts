@@ -44,6 +44,10 @@ export type Meta = {
 export type Shop = { name: string; city: string; addr: string; lat: number | null; lng: number | null; hours: string; phone?: string; few: boolean }
 export type Stock = { ok: boolean; unsupported?: boolean; sizes?: string[]; size?: string; stores?: Shop[] }
 
+export type PlanShop = Shop & { chain: string; slug: string; items: { id: number; size: string; few: boolean }[] }
+export type Place = { name: string; city: string; addr: string; lat: number | null; lng: number | null; shops: PlanShop[]; ids: number[] }
+export type Plan = { places: Place[]; online: number[]; unsupported: number[]; failed: number[] }
+
 export type Item = Card & {
   store: { slug: string; name: string; color: string }
   low30: number | null
@@ -91,6 +95,11 @@ export const api = {
     fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, alts: 10 }) }).then((r) => {
       if (!r.ok) throw new Error(String(r.status))
       return r.json() as Promise<{ alts: LookItem[] } | { error: string }>
+    }),
+  plan: (body: object) =>
+    fetch('/api/stock/plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => {
+      if (!r.ok) throw new Error(String(r.status))
+      return r.json() as Promise<Plan>
     }),
   foryou: (body: object) =>
     fetch('/api/foryou', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => {
