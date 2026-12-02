@@ -87,7 +87,7 @@ export default function ProfileSheet({ onDone }: { onDone?: () => void }) {
     <div className="pf">
       <h2 className="pf-h">Tvoj profil</h2>
 
-      <div className="pf-g" role="radiogroup" aria-label="Za koga">
+      <div className="pf-g" role="radiogroup" aria-label="Za koga" style={{ ['--i' as string]: p.g === 'm' ? 1 : 0 }}>
         {(['w', 'm'] as const).map((g) => (
           <button
             key={g}
@@ -153,11 +153,14 @@ export default function ProfileSheet({ onDone }: { onDone?: () => void }) {
         <IconChevronRight size={18} />
       </button>
 
+      {(changed || !cur) && (
       <div className="pf-foot">
         <button className="primary pf-save" onClick={save} disabled={!changed && !!cur}>
-          <IconCheck size={20} /> {changed || !cur ? 'Sačuvaj' : 'Sačuvano'}
+          <IconCheck size={20} /> Sačuvaj
         </button>
       </div>
+      )}
+      <div className="pf-end" />
     </div>
   )
 }

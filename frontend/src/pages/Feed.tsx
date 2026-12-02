@@ -356,7 +356,7 @@ export default function Feed({ shelf }: { shelf: string }) {
             >
               <IconSearch size={21} />
             </button>
-            <div className="seg small">
+            <div className="seg small slide2" style={{ ["--i" as string]: profile?.g === "m" ? 1 : 0 }}>
               <button
                 className={g === "w" ? "on" : ""}
                 onClick={() => profile && setProfile({ ...profile, g: "w" })}
@@ -382,7 +382,7 @@ export default function Feed({ shelf }: { shelf: string }) {
         )}
 
         {!shelf && (
-          <div className="modes">
+          <div className="modes slide" style={{ ["--i" as string]: mode === "you" ? 0 : mode === "all" ? 1 : 2 }}>
             <button
               className={mode === "you" ? "on" : ""}
               onClick={() => setMode("you")}

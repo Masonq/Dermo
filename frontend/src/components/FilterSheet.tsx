@@ -1,5 +1,6 @@
 import { IconCheck, IconSearch, IconX } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSwipeDown } from './useSwipeDown'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useMeta } from '../App'
@@ -23,6 +24,8 @@ export default function FilterSheet({ onClose, base }: { onClose: () => void; ba
   const [bq, setBq] = useState('')
   const [count, setCount] = useState<number | null>(null)
   const [closing, setClosing] = useState(false)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSwipeDown(sheetRef, onClose)
 
   const list = (k: string) => (draft.get(k) ?? '').split(',').filter(Boolean)
   const toggle = (k: string, v: string) => {
@@ -88,7 +91,7 @@ export default function FilterSheet({ onClose, base }: { onClose: () => void; ba
 
   return (
     <div className={'sheet-wrap' + (closing ? ' out' : '')} onClick={close}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="Filteri" onClick={(e) => e.stopPropagation()}>
+      <div ref={sheetRef} className="sheet" role="dialog" aria-modal="true" aria-label="Filteri" onClick={(e) => e.stopPropagation()}>
         <div className="grab" />
         <div className="sheet-h">
           <h2>Filteri</h2>

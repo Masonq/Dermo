@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { api, focus, rsdShort, type Look, type LookItem, type StyleCard } from '../api'
 import { StoreTag } from '../components/ProductCard'
+import { useSwipeDown } from '../components/useSwipeDown'
 import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
 
@@ -569,6 +570,8 @@ function SwapSheet({
 }) {
   const [alts, setAlts] = useState<LookItem[] | null>(null)
   const [out, setOut] = useState(false)
+  const sheetRef = useRef<HTMLDivElement>(null)
+  useSwipeDown(sheetRef, onClose)
   const [msg, setMsg] = useState('')
   useEffect(() => {
     const current = Object.fromEntries(look.items.map((x) => [x.slot, x.id]))
@@ -588,7 +591,7 @@ function SwapSheet({
   }
   return (
     <div className={'zsheet-wrap' + (out ? ' out' : '')} onClick={close}>
-      <div className="zsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={'Zameni: ' + cur.label}>
+      <div ref={sheetRef} className="zsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={'Zameni: ' + cur.label}>
         <div className="grab" />
         <div className="zs-cur">
           <Link to={`/p/${cur.id}`} className={'zs-ph' + (cur.fit ? ' contain' : '') + (cur.slot === 'shoes' ? ' shoes' : '')}>

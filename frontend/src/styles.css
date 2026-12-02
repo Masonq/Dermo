@@ -1187,3 +1187,40 @@ img.broken { visibility: hidden; }
 .card.pressing { transform: scale(0.95); transition-duration: 0.35s; }
 input[type='search'] { -webkit-appearance: none; appearance: none; }
 input[type='search']::-webkit-search-cancel-button, input[type='search']::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+
+/* ---------- motion polish ---------- */
+:root { --spring: cubic-bezier(0.34, 1.3, 0.64, 1); --ios: cubic-bezier(0.32, 0.72, 0, 1); }
+/* page change */
+.route { animation: routein 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes routein { from { opacity: 0; transform: translateY(10px); } }
+/* sheets open like native ones */
+.zsheet, .sheet { animation-duration: 0.48s !important; animation-timing-function: var(--ios) !important; }
+.zsheet-wrap, .sheet-wrap { animation-duration: 0.3s; }
+.pf-end { height: 8px; }
+/* every press answers: a small, quick squeeze that springs back */
+.zchip, .cchip, .tool, .zbtn, .primary, .ghost, .seg button, .modes button, .zseg button, .pf-sz, .pf-g button, .sz, .szc, .gbtn,
+.tabbar a, .tabbar button, .fav, .story, a.shop-row, .pf-stats a, .pf-reset, .me, .sw-you, .sw-undo, .bb-go, .ofx-bar button, .qv-acts > *, .top-nav a {
+  transition: scale 0.32s var(--spring), background-color 0.22s, color 0.22s, box-shadow 0.22s, opacity 0.22s, transform 0.32s var(--spring);
+}
+.zchip:active, .cchip:active, .tool:active, .zbtn:active, .primary:active, .ghost:active, .seg button:active, .modes button:active, .zseg button:active,
+.pf-sz:active, .pf-g button:active, .sz:active, .szc:active, .gbtn:active, .tabbar a:active, .tabbar button:active, .fav:active, .story:active,
+a.shop-row:active, .pf-stats a:active, .pf-reset:active, .me:active, .sw-you:active, .sw-undo:active, .bb-go:active, .ofx-bar button:active, .qv-acts > *:active {
+  scale: 0.94; transition-duration: 0.1s;
+}
+/* active tab icon hops */
+.tabbar a.active svg, .tabbar button.active svg { animation: tabhop 0.45s var(--spring); }
+@keyframes tabhop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-3px) scale(1.12); } 100% { transform: none; } }
+/* sliding highlight in segmented controls */
+.modes.slide, .seg.slide2, .pf-g { position: relative; isolation: isolate; }
+.modes.slide::before, .seg.slide2::before, .pf-g::before { content: ''; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; border-radius: 12px; background: var(--lime); transform: translateX(calc(var(--i, 0) * (100% + 4px))); transition: transform 0.42s var(--spring); }
+.modes.slide::before { width: calc((100% - 16px) / 3); box-shadow: 0 6px 18px rgba(217, 255, 63, 0.18); }
+.modes.slide button.on, .seg.slide2 button.on, .pf-g button.on { background: transparent; box-shadow: none; }
+.seg.slide2 { display: inline-grid; grid-template-columns: 1fr 1fr; }
+.seg.slide2::before { width: calc((100% - 8px) / 2); border-radius: 999px; transform: translateX(calc(var(--i, 0) * 100%)); }
+.pf-g::before { width: calc((100% - 12px) / 2); border-radius: 14px; }
+/* images ease in instead of popping */
+.card .ph img { transition: opacity 0.5s ease, transform 0.6s var(--ease); }
+.pf-sz.on, .zchip.on, .cchip.on { animation: chipon 0.38s var(--spring); }
+@keyframes chipon { 0% { scale: 0.9; } 60% { scale: 1.05; } 100% { scale: 1; } }
+.seg.slide2 button { padding: 0 12px; }
+.feed-head h1 { white-space: nowrap; }

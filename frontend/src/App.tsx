@@ -30,6 +30,7 @@ import Favorites from "./pages/Favorites";
 import Feed from "./pages/Feed";
 import Onboarding from "./pages/Onboarding";
 import ProfileSheet from "./components/ProfileSheet";
+import { useSwipeDown } from "./components/useSwipeDown";
 import Outfit from "./pages/Outfit";
 import Product from "./pages/Product";
 import Swipe from "./pages/Swipe";
@@ -153,7 +154,8 @@ export default function App() {
         </div>
       </header>
       <main className={"page" + (full ? " full" : "")}>
-        <Routes>
+        <div key={loc.pathname} className="route">
+<Routes>
           <Route path="/" element={<Feed shelf="" />} />
           <Route path="/zene" element={<Feed shelf="" />} />
           <Route path="/muskarci" element={<Feed shelf="" />} />
@@ -165,6 +167,7 @@ export default function App() {
           <Route path="/p/:id" element={<Product />} />
           <Route path="*" element={<Feed shelf="" />} />
         </Routes>
+</div>
       </main>
       {!full && (
         <footer className="foot">
@@ -221,6 +224,8 @@ export default function App() {
 
 function SizesSheet({ onClose }: { onClose: () => void }) {
   const [out, setOut] = useState(false);
+  const sheet = useRef<HTMLDivElement>(null);
+  useSwipeDown(sheet, onClose);
   const close = () => {
     setOut(true);
     setTimeout(onClose, 200);
@@ -237,6 +242,7 @@ function SizesSheet({ onClose }: { onClose: () => void }) {
   return (
     <div className={"zsheet-wrap" + (out ? " out" : "")} onClick={close}>
       <div
+        ref={sheet}
         className="zsheet tall"
         onClick={(e) => e.stopPropagation()}
         role="dialog"

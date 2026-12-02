@@ -1,5 +1,6 @@
 import { IconArrowUpRight, IconRosetteDiscountCheckFilled } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSwipeDown } from './useSwipeDown'
 import { Link } from 'react-router-dom'
 import { api, focus, rsdShort, type Card, type Item } from '../api'
 import { sizeParams, useProfile } from '../state'
@@ -11,6 +12,8 @@ export default function QuickView({ c, onClose }: { c: Card; onClose: () => void
   const profile = useProfile()
   const [it, setIt] = useState<Item | null>(null)
   const [out, setOut] = useState(false)
+  const sheet = useRef<HTMLDivElement>(null)
+  useSwipeDown(sheet, onClose)
   const close = () => {
     setOut(true)
     setTimeout(onClose, 200)
@@ -30,7 +33,7 @@ export default function QuickView({ c, onClose }: { c: Card; onClose: () => void
   const imgs = it?.imgs?.length ? it.imgs : [c.i, c.i2].filter(Boolean)
   return (
     <div className={'zsheet-wrap' + (out ? ' out' : '')} onClick={close}>
-      <div className="zsheet qv" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${c.b} ${c.t}`}>
+      <div ref={sheet} className="zsheet qv" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${c.b} ${c.t}`}>
         <div className="grab" />
         <div className={'qv-imgs' + (c.fit ? ' contain' : '')}>
           {imgs.slice(0, 6).map((src, i) => (
