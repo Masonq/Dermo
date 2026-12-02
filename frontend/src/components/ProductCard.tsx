@@ -78,11 +78,13 @@ function ProductCard({
   i = 0,
   savedPrice,
   varied = false,
+  noStore = false,
 }: {
   c: Card;
   i?: number;
   savedPrice?: number;
   varied?: boolean;
+  noStore?: boolean; // shop is already named above (favourites grouped by shop)
 }) {
   const [loaded, setLoaded] = useState(false);
   const [burst, setBurst] = useState(0);
@@ -219,15 +221,7 @@ function ProductCard({
           <div className="row1">
             <span className="brand-n">{c.b}</span>
             <span className="st-wrap">
-              <StoreTag slug={c.s} brand={c.b} />
-              {!!c.xn && (
-                <span
-                  className="xn"
-                  title="Ista stvar ima i u drugim prodavnicama — ovde je najjeftinija"
-                >
-                  +{c.xn}
-                </span>
-              )}
+              {!noStore && <StoreTag slug={c.s} brand={c.b} />}
             </span>
           </div>
           <div className="title">{c.t}</div>
@@ -236,6 +230,11 @@ function ProductCard({
             {c.o && !gone && <s>{rsdShort(c.o)}</s>}
             <span className="cur">RSD</span>
           </div>
+          {!!c.xs?.length && (
+            <div className="also" title="Ista stvar, ovde je najjeftinija">
+              Ima i u: {c.xs.join(", ")}
+            </div>
+          )}
           {cheaper && (
             <div className="drop">
               Pojeftinilo za {rsdShort(savedPrice - c.p)} RSD

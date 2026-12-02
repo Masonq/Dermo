@@ -47,3 +47,34 @@ def mark(s) -> int:
         s.execute(update(Product).where(Product.id == pid).values(xn=n))
     s.commit()
     return len(dups)
+
+
+_OTHERS: dict = {"at": 0.0, "data": {}}
+
+
+def other_shops(model: str | None, store_id: int) -> list[str]:
+    """Names of the other shops that sell this model on sale (cached 10 min)."""
+    if not model:
+        return []
+    import time
+
+    from .db import session
+    from .models import Store
+
+    if time.time() - _OTHERS["at"] > 600:
+        data: dict = defaultdict(list)
+        with session() as s:
+            names = dict(s.execute(select(Store.id, Store.name)).all())
+            for code, st, price in s.execute(
+                select(Product.model, Product.store_id, Product.price)
+                .where(Product.active, Product.on_sale, Product.model.is_not(None), Product.model != "")
+                .order_by(Product.price)
+            ):
+                data[code].append((st, names.get(st, "")))
+        _OTHERS.update(at=time.time(), data=data)
+    seen, out = {store_id}, []
+    for st, name in _OTHERS["data"].get(model, []):
+        if st not in seen and name:
+            seen.add(st)
+            out.append(name)
+    return out

@@ -5,6 +5,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from sqlalchemy import String, and_, func, or_, select, update
 
+from . import crossshop
 from .config import ADMIN_TOKEN, SITE_URL
 from .db import session
 from .models import Click, PricePoint, Product, Store
@@ -111,6 +112,7 @@ def _card(p: Product, st: Store, mine: list[str]) -> dict:
         "hit": bool(p.hit),
         "col": p.color,
         "xn": p.xn or 0,
+        "xs": crossshop.other_shops(p.model, p.store_id) if p.xn else [],
         "sz": [[x["l"], x["q"]] for x in (p.sizes or []) if x.get("l")][:14],
     }
 

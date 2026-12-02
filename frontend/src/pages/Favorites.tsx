@@ -129,6 +129,7 @@ export default function Favorites() {
                 c={c}
                 i={i}
                 savedPrice={saved.get(c.id)}
+                noStore={!!slug}
               />
             ))}
           </div>

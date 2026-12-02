@@ -16,6 +16,7 @@ export type Card = {
   hit?: boolean
   col?: string
   xn?: number
+  xs?: string[] // other shops with the same item
   fit?: boolean
   sq?: boolean
   sz: [string, number][]
