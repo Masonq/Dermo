@@ -77,7 +77,6 @@ export const api = {
   cats: (q: URLSearchParams) => get<{ total: number; cover: string; cats: { k: string; l: string; n: number; i: string; f?: boolean }[] }>('/api/cats?' + q.toString()),
   trends: (q: URLSearchParams) => get<Trend[]>('/api/trends?' + q.toString()),
   pulse: (q: URLSearchParams) => get<{ new: number; hits: number; drop: Card | null }>('/api/pulse?' + q.toString()),
-  trending: (q: URLSearchParams) => get<Card[]>('/api/trending?' + q.toString()),
   styles: (q: URLSearchParams) => get<StyleCard[]>('/api/styles?' + q.toString()),
   look: (body: object) =>
     fetch('/api/look', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => {

@@ -25,6 +25,12 @@ def main() -> None:
         s.commit()
     print(f"recategorised: {fixed}")
     from . import crossshop
+    from .models import Store
+    from .scrape import mark_duplicates
+
+    with session() as s:
+        for sid in s.scalars(select(Store.id)).all():
+            mark_duplicates(s, sid)  # every colour of one model = one card
 
     with session() as s:
         print(f"same item in several shops, shown once: {crossshop.mark(s)}")

@@ -27,8 +27,8 @@ const STEPS: Step[] = [
   { title: "Kako radi Ulov", text: "Popusti iz svih prodavnica, samo u tvojoj veličini. Pokazaćemo ti sve za 30 sekundi." },
   {
     t: "modes",
-    title: "Tri lente",
-    lines: ["Za tebe — uči šta voliš dok listaš", "Sve — svi popusti redom", "Hitovi — najtraženije i najjači popusti"],
+    title: "Dve lente",
+    lines: ["Za tebe — najbolji popusti, uči šta voliš dok listaš", "Sve ponude — svi popusti, najnoviji prvi"],
   },
   {
     sel: ".stream .card[data-pid]",
@@ -39,7 +39,7 @@ const STEPS: Step[] = [
   { t: "swipe", title: "Swipe", text: "Desno — sviđa mi se, levo — ne. Odbijene stvari nestaju iz ponuda, a lenta Za tebe postaje tačnija." },
   { t: "autfit", title: "Autfit", text: "Izaberi stil, sezonu i budžet — složimo ceo look od stvari na popustu. Svaku stvar možeš da zameniš." },
   { t: "fav", title: "Omiljeno", text: "Sve sačuvano je ovde. Odmah vidiš šta je dodatno pojeftinilo." },
-  { t: "me", title: "Tvoje veličine", text: "Pol i veličine menjaš kad hoćeš. Ovde je i ovaj vodič, ako zatreba." },
+  { t: "me", title: "Tvoje veličine", text: "Pol i veličine menjaš ovde, kad hoćeš. Tu je i ovaj vodič, ako zatreba." },
   { title: "Spremno!", text: "Srećan ulov." },
 ];
 

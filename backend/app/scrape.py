@@ -209,12 +209,21 @@ def _save_one(s, store, it: Item, existing: dict, rules, today, now) -> int:
 
 def mark_duplicates(s, store_id: int):
     """Shops list every colour as its own product: show one card per model and price."""
-    rows = s.execute(select(Product.id, Product.title, Product.price, Product.dup)
-                     .where(Product.store_id == store_id, Product.active).order_by(Product.id)).all()
+    # the copy that stays is the best one: on sale, biggest discount, most sizes known
+    rows = s.execute(select(Product.id, Product.title, Product.price, Product.dup, Product.gender, Product.model)
+                     .where(Product.store_id == store_id, Product.active, Product.hidden.is_(False))
+                     .order_by(Product.on_sale.desc(), Product.discount.desc(), Product.sizes_known.desc(),
+                               Product.id)).all()
     seen: set = set()
     dups, firsts = [], []
-    for pid, title, price, dup in rows:
-        k = (title.strip().lower(), round(price))
+    for pid, title, price, dup, gender, model in rows:
+        name = " ".join(title.lower().split())
+        # branded goods (shop gives a style code): "Patike Air Force 1 '07" in ten colourways = one card,
+        # the best deal of them; shops with generic names ("Pamučna majica") only merge same name + same price
+        if model:
+            k = (name, gender or "")
+        else:
+            k = (name, round(price), gender or "")
         if k in seen:
             if not dup:
                 dups.append(pid)

@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import String, and_, func, or_, select, update
 
 from .config import ADMIN_TOKEN, SITE_URL
 from .db import session
@@ -147,16 +147,11 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
     if trend:
         w.append(Product.trends.like(f"% {trend} %"))
     if hit:
-        # "Hitovi" = what is in demand: shop bestsellers, what people open and save on Ulov this week,
-        # and the hottest deals of sought-after brands (big real discount on a brand people look for)
+        # what people actually want: the shop's own bestsellers + what several people open and save on Ulov
         from . import personal
-        from .quality import HOT_MIN
 
-        pop = [pid for pid, v in personal.popularity(s).items() if v >= 0.25]
-        conds = [Product.hit.is_(True), Product.q >= HOT_MIN]
-        if pop:
-            conds.append(Product.id.in_(pop[:3000]))
-        w.append(or_(*conds))
+        pop = personal.popular_ids(s, people=2)
+        w.append(or_(Product.hit.is_(True), Product.id.in_(pop)) if pop else Product.hit.is_(True))
     if curated:  # the personal feed: only real catches, not everything a shop marked down
         from .quality import CURATED_MIN
 
@@ -232,7 +227,8 @@ def feed(
                     [Product.q.desc().nullslast(), Product.discount.desc(), Product.id.desc()]),
             "disc": [Product.discount.desc(), Product.id.desc()],
             "cheap": [Product.price.asc()],
-            "new": [Product.sale_since.desc().nullslast(), Product.discount.desc()],
+            # newest day first; within a day mixed (a shop's batch must not come as 10 backpacks in a row)
+            "new": [func.date(Product.sale_since).desc().nullslast(), func.md5(func.cast(Product.id, String))],
             "exp": [Product.price.desc()],
         }.get(sort, [Product.discount.desc()])
         total = s.scalar(select(func.count()).select_from(Product).where(*w)) or 0
@@ -438,27 +434,6 @@ def event(body: dict = Body(...)):
     with session() as s:
         s.add(Event(kind=kind, product_id=int(pid) if isinstance(pid, int) else None, visitor=str(body.get("v", ""))[:24]))
     return {"ok": True}
-
-
-@app.get("/api/trending")
-def trending(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
-    """What people save and open on Ulov this week (empty until there is enough traffic)."""
-    since = datetime.utcnow() - timedelta(days=7)
-    with session() as s:
-        rows = s.execute(select(Event.product_id, Event.kind, func.count(func.distinct(Event.visitor)))
-                         .where(Event.at > since, Event.product_id.is_not(None), Event.kind.in_(["view", "fav", "click", "like"]))
-                         .group_by(Event.product_id, Event.kind)).all()
-        pts: dict[int, float] = {}
-        weight = {"view": 1, "click": 2, "fav": 3, "like": 2}
-        for pid, kind, n in rows:
-            pts[pid] = pts.get(pid, 0) + weight[kind] * n
-        top = [pid for pid, v in sorted(pts.items(), key=lambda x: -x[1]) if v >= 3][:200]
-        if len(top) < 6:
-            return []
-        w, mine, stores = _where(s, g, letter=letter, shoe=shoe, waist=waist)
-        prods = {p.id: p for p in s.scalars(select(Product).where(*w, Product.id.in_(top)))}
-        cards = [_card(prods[i], stores[prods[i].store_id], mine) for i in top if i in prods][:20]
-        return cards if len(cards) >= 6 else []
 
 
 @app.post("/api/foryou")

@@ -3,7 +3,6 @@ import {
   IconFlame,
   IconHanger,
   IconHeart,
-  IconUserCircle,
 } from "@tabler/icons-react";
 import {
   createContext,
@@ -132,7 +131,7 @@ export default function App() {
             </NavLink>
             <NavLink to="/swipe" data-tour="swipe">Swipe</NavLink>
             <NavLink to="/autfit" data-tour="autfit">Složi autfit</NavLink>
-            <NavLink to="/poslednje">Poslednje veličine</NavLink>
+            <NavLink to="/poslednje">Poslednji komadi</NavLink>
             <NavLink to="/omiljeno" data-tour="fav">
               Omiljeno
               {favs.length > 0 && <span className="count">{favs.length}</span>}
@@ -207,14 +206,6 @@ export default function App() {
           </span>
           <span>Omiljeno</span>
         </NavLink>
-        <button
-          className={sizes || loc.pathname === "/profil" ? "active" : ""}
-          data-tour="me"
-          onClick={() => setSizes(true)}
-        >
-          <IconUserCircle size={23} stroke={1.8} />
-          <span>Veličine</span>
-        </button>
       </nav>
       <Tour />
       {sizes &&

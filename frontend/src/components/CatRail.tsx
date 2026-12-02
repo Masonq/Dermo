@@ -60,7 +60,7 @@ export default function CatRail({ base, selected, onChange }: { base: URLSearchP
           <span className="cc-ic">
             <IconLayoutGrid size={19} stroke={1.8} />
           </span>
-          <b>Sve</b>
+          <b>Sve kategorije</b>
           <small>{data.total.toLocaleString('sr-RS')}</small>
         </button>
         {data.cats.map((c, i) => {

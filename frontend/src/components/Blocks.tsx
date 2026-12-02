@@ -1,7 +1,6 @@
-import { IconArrowRight, IconCards, IconFlame, IconHanger, IconTrendingUp } from '@tabler/icons-react'
-import { useEffect, useState } from 'react'
+import { IconArrowRight, IconFlame } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
-import { api, focus, rsdShort, type Card, type Trend } from '../api'
+import { focus, rsdShort, type Card } from '../api'
 import ProductCard from './ProductCard'
 
 /** Big banner: the biggest price drop of the day. */
@@ -58,59 +57,3 @@ export function Shelf({ title, icon, items, more }: { title: string; icon?: Reac
 }
 
 /** One trend as a shelf, loads its own items. */
-export function TrendShelf({ t, base }: { t: Trend; base: URLSearchParams }) {
-  const [items, setItems] = useState<Card[]>([])
-  useEffect(() => {
-    const q = new URLSearchParams()
-    for (const k of ['g', 'letter', 'shoe', 'waist']) if (base.get(k)) q.set(k, base.get(k)!)
-    q.set('trend', t.k)
-    q.set('per', '12')
-    api.feed(q).then((r) => setItems(r.items)).catch(() => {})
-  }, [t.k]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <Shelf title={`Trend: ${t.n}`} icon={<IconTrendingUp size={20} />} items={items} more={{ to: `/?trend=${t.k}`, l: 'Sve' }} />
-}
-
-/** Teasers that pull people into Swipe and the outfit builder. */
-export function SwipeTeaser({ imgs }: { imgs: string[] }) {
-  return (
-    <Link to="/swipe" className="blk teaser sw-t rise">
-      <div className="tz-stack">
-        {imgs.slice(0, 3).map((src, i) => (
-          <img key={src} src={src} alt="" loading="lazy" style={{ ['--k' as string]: i }} />
-        ))}
-      </div>
-      <div className="tz-tx">
-        <span className="kicker">
-          <IconCards size={16} /> Swipe
-        </span>
-        <b>Desno — sviđa mi se. Levo — dalje.</b>
-        <span>Nauči Ulov svom stilu za 30 sekundi i dobij feed „Za tebe“.</span>
-        <span className="tz-go">
-          Probaj <IconArrowRight size={17} />
-        </span>
-      </div>
-    </Link>
-  )
-}
-
-export function OutfitTeaser({ imgs }: { imgs: string[] }) {
-  return (
-    <Link to="/autfit" className="blk teaser of-t rise">
-      <div className="tz-grid">
-        {imgs.slice(0, 4).map((src) => (
-          <img key={src} src={src} alt="" loading="lazy" />
-        ))}
-      </div>
-      <div className="tz-tx">
-        <span className="kicker">
-          <IconHanger size={16} /> Složi autfit
-        </span>
-        <b>Ceo look do 8.000 RSD</b>
-        <span>Gornji deo, donji deo i obuća sa popusta — u tvojoj veličini.</span>
-        <span className="tz-go">
-          Složi mi look <IconArrowRight size={17} />
-        </span>
-      </div>
-    </Link>
-  )
-}

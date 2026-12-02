@@ -63,8 +63,8 @@ class Product(Base):
     dup: Mapped[bool] = mapped_column(Boolean, default=False)  # same item in another colour, shown once
     model: Mapped[str | None] = mapped_column(String(40), default="")  # manufacturer style code (e.g. DZ2795-609)
     xdup: Mapped[bool] = mapped_column(Boolean, default=False)  # same model is cheaper in another shop: shown once
-    xn: Mapped[int | None] = mapped_column(Integer, default=0)
-    q: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)  # deal quality (quality.py)  # how many other shops have this model on sale
+    xn: Mapped[int | None] = mapped_column(Integer, default=0)  # how many other shops have this model on sale
+    q: Mapped[float | None] = mapped_column(Float, nullable=True, index=True)  # deal quality (quality.py)
     rank: Mapped[float] = mapped_column(Float, default=0)  # feed order for "popular"
 
 

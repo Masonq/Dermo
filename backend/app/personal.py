@@ -105,6 +105,18 @@ def taste(s, visitor: str) -> dict:
 _POP: dict = {"at": 0.0, "data": {}}
 
 
+def popular_ids(s, people: int = 2) -> list[int]:
+    """Products several different people engaged with this week."""
+    since = datetime.utcnow() - timedelta(days=7)
+    rows = s.execute(
+        select(Event.product_id)
+        .where(Event.at > since, Event.kind.in_(POSITIVE), Event.product_id.is_not(None))
+        .group_by(Event.product_id)
+        .having(func.count(func.distinct(Event.visitor)) >= people)
+    ).all()
+    return [r[0] for r in rows][:3000]
+
+
 def popularity(s) -> dict[int, float]:
     """0…1 per product: how many different people engaged with it this week (cached 5 min)."""
     if time.time() - _POP["at"] < 300:

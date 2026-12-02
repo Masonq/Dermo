@@ -128,7 +128,9 @@ export default function Product() {
         <button className="ghost icon" onClick={share} aria-label="Podeli">
           <IconShare size={21} />
         </button>
-        <FavButton id={it.id} price={it.p} big card={it} />
+        <span className="pdp-topfav">
+          <FavButton id={it.id} price={it.p} big card={it} />
+        </span>
       </div>
       {copied && <div className="toast">{copied}</div>}
       <div className="pdp-grid">

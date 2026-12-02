@@ -823,6 +823,7 @@ img.broken { visibility: hidden; }
 @media (max-width: 899px) {
   .tabbar.hide-m { display: none; }
   .pdp .buy { display: none; }
+  .pdp-topfav { display: none; } /* the heart lives in the buy bar on phones */
   .buybar {
     position: fixed; z-index: 45; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
     display: flex; gap: 8px; padding: 8px; border-radius: 26px;
@@ -1213,7 +1214,7 @@ a.shop-row:active, .pf-stats a:active, .pf-reset:active, .me:active, .sw-you:act
 /* sliding highlight in segmented controls */
 .modes.slide, .seg.slide2, .pf-g { position: relative; isolation: isolate; }
 .modes.slide::before, .seg.slide2::before, .pf-g::before { content: ''; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; border-radius: 12px; background: var(--lime); transform: translateX(calc(var(--i, 0) * (100% + 4px))); transition: transform 0.42s var(--spring); }
-.modes.slide::before { width: calc((100% - 16px) / 3); box-shadow: 0 6px 18px rgba(217, 255, 63, 0.18); }
+.modes.slide::before { width: calc((100% - 12px) / 2); box-shadow: 0 6px 18px rgba(217, 255, 63, 0.18); }
 .modes.slide button.on, .seg.slide2 button.on, .pf-g button.on { background: transparent; box-shadow: none; }
 .seg.slide2 { display: inline-grid; grid-template-columns: 1fr 1fr; }
 .seg.slide2::before { width: calc((100% - 8px) / 2); border-radius: 999px; transform: translateX(calc(var(--i, 0) * 100%)); }

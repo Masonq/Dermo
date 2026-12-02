@@ -4,7 +4,6 @@ import {
   IconFlame,
   IconRosetteDiscountCheck,
   IconSearch,
-  IconTrendingUp,
   IconX,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,17 +18,14 @@ import { api, type Card, type Trend } from "../api";
 import { useMeta } from "../App";
 import {
   DropOfDay,
-  OutfitTeaser,
   Shelf,
-  SwipeTeaser,
-  TrendShelf,
 } from "../components/Blocks";
 import CatRail from "../components/CatRail";
 import FilterSheet from "../components/FilterSheet";
 import Masonry, { useCols } from "../components/Masonry";
 import { CardSkeleton } from "../components/ProductCard";
 import Stories from "../components/Stories";
-import { favIds, setProfile, sizeParams, useProfile } from "../state";
+import { favIds, sizeParams, useProfile } from "../state";
 import { nopeSet, resetSeen, visitor } from "../track";
 
 export const FILTER_KEYS = [
@@ -70,7 +66,7 @@ export function useFeedQuery(shelf: string) {
   }, [sp, profile, shelf]);
 }
 
-type Mode = "all" | "you" | "hit";
+type Mode = "all" | "you";
 
 export default function Feed({ shelf }: { shelf: string }) {
   const meta = useMeta();
@@ -80,11 +76,9 @@ export default function Feed({ shelf }: { shelf: string }) {
   // the personal feed is the default; "Sve" is every deal by discount
   const mode: Mode = shelf
     ? "all"
-    : sp.get("hit")
-      ? "hit"
-      : sp.get("sve") === "1" || sp.get("sort")
-        ? "all"
-        : "you";
+    : sp.get("sve") === "1" || sp.get("sort") || sp.get("hit")
+      ? "all"
+      : "you";
   const key = base.toString() + "|" + mode;
   // coming back: take the list exactly as it was (same items, same order)
   const loc = useLocation();
@@ -119,7 +113,6 @@ export default function Feed({ shelf }: { shelf: string }) {
   } | null>(null);
   const [lastShelf, setLastShelf] = useState<Card[]>([]);
   const [hits, setHits] = useState<Card[]>([]);
-  const [trending, setTrending] = useState<Card[]>([]);
   const [trends, setTrends] = useState<Trend[]>([]);
   const sentinel = useRef<HTMLDivElement>(null);
   const req = useRef(0);
@@ -141,7 +134,6 @@ export default function Feed({ shelf }: { shelf: string }) {
     n.delete("sve");
     n.delete("sort");
     if (m === "all") n.set("sve", "1");
-    if (m === "hit") n.set("hit", "1");
     setSp(n, { replace: true });
   };
 
@@ -159,10 +151,11 @@ export default function Feed({ shelf }: { shelf: string }) {
         return api.foryou(body).then((r) => ({ items: r.items, total: -1 }));
       }
       const qq = new URLSearchParams(base);
+      if (!shelf && !qq.get("sort")) qq.set("sort", "new"); // "Sve" = everything, newest first
       qq.set("page", String(pageNo));
       return api.feed(qq);
     },
-    [base, mode],
+    [base, mode, shelf],
   );
 
   useEffect(() => {
@@ -191,7 +184,7 @@ export default function Feed({ shelf }: { shelf: string }) {
 
   // extra blocks for the plain feed
   const plain =
-    !shelf && mode !== "hit" && FILTER_KEYS.every((k) => !sp.get(k));
+    !shelf && FILTER_KEYS.every((k) => !sp.get(k));
   const sizeKey = (() => {
     const s = sizeParams(profile);
     if (profile) s.set("g", profile.g);
@@ -220,10 +213,6 @@ export default function Feed({ shelf }: { shelf: string }) {
     api
       .feed(h)
       .then((r) => setHits(r.items.filter((c) => !nopeSet().has(c.id) && !favIds().has(c.id))))
-      .catch(() => {});
-    api
-      .trending(new URLSearchParams(sizeKey))
-      .then((t) => setTrending(t.filter((c) => !nopeSet().has(c.id) && !favIds().has(c.id))))
       .catch(() => {});
   }, [plain, sizeKey]);
 
@@ -272,59 +261,43 @@ export default function Feed({ shelf }: { shelf: string }) {
     sp.get(k),
   ).length;
   const disc = sp.get("disc") ?? "";
-  const sort = sp.get("sort") ?? "top";
-  const g = profile?.g ?? "w";
+  const sort = sp.get("sort") ?? (shelf ? "top" : "new");
   const trendKey = sp.get("trend") ?? "";
   const trendName = trends.find((t) => t.k === trendKey)?.n ?? trendKey;
 
   // blocks inserted between segments of the plain feed
   const blocks = useMemo(() => {
     if (!plain) return [];
-    const pics = items
-      .slice(0, 12)
-      .map((c) => c.i)
-      .filter(Boolean);
     const b: React.ReactNode[] = [];
     if (pulse?.drop) b.push(<DropOfDay key="drop" c={pulse.drop} />);
     if (lastShelf.length)
       b.push(
         <Shelf
           key="last"
-          title="Poslednje veličine"
+          title="Poslednji komadi"
           items={lastShelf}
           more={{ to: "/poslednje", l: "Sve" }}
         />,
       );
-    if (trends[0]) b.push(<TrendShelf key="t0" t={trends[0]} base={base} />);
-    b.push(<SwipeTeaser key="sw" imgs={pics.slice(3, 6)} />);
-    if (hits.length)
+    if (hits.length >= 4)
       b.push(
         <Shelf
           key="hits"
           title="Šta svi kupuju"
           icon={<IconFlame size={20} />}
           items={hits}
-          more={{ to: "/?hit=1", l: "Sve" }}
         />,
       );
-    if (trending.length)
-      b.push(
-        <Shelf
-          key="tr"
-          title="Trending na Ulovu"
-          icon={<IconTrendingUp size={20} />}
-          items={trending}
-        />,
-      );
-    b.push(<OutfitTeaser key="of" imgs={pics.slice(6, 10)} />);
-    for (const t of trends.slice(1, 5))
-      b.push(<TrendShelf key={"t" + t.k} t={t} base={base} />);
     return b;
-  }, [plain, pulse, lastShelf, trends, hits, trending, items, base]);
+  }, [plain, pulse, lastShelf, hits]);
 
   // swiped left in Swipe = not interested: gone from here too (also from pages cached a moment ago)
   const nope = nopeSet();
-  const shown = nope.size ? items.filter((c) => !nope.has(c.id)) : items;
+  const inShelf = new Set<number>(
+    plain ? [...lastShelf, ...hits, ...(pulse?.drop ? [pulse.drop] : [])].map((c) => c.id) : [],
+  );
+  const shown =
+    nope.size || inShelf.size ? items.filter((c) => !nope.has(c.id) && !inShelf.has(c.id)) : items;
   const segments: Card[][] = [];
   for (let i = 0; i < shown.length; i += SEG)
     segments.push(shown.slice(i, i + SEG));
@@ -336,7 +309,7 @@ export default function Feed({ shelf }: { shelf: string }) {
           <div className="fh-title">
             <h1>
               {shelf === "last"
-                ? "Poslednje veličine"
+                ? "Poslednji komadi"
                 : trendKey
                   ? trendName
                   : "Ulov dana"}
@@ -361,20 +334,6 @@ export default function Feed({ shelf }: { shelf: string }) {
             >
               <IconSearch size={21} />
             </button>
-            <div className="seg small slide2" style={{ ["--i" as string]: profile?.g === "m" ? 1 : 0 }}>
-              <button
-                className={g === "w" ? "on" : ""}
-                onClick={() => profile && setProfile({ ...profile, g: "w" })}
-              >
-                Žene
-              </button>
-              <button
-                className={g === "m" ? "on" : ""}
-                onClick={() => profile && setProfile({ ...profile, g: "m" })}
-              >
-                Muškarci
-              </button>
-            </div>
           </div>
         </div>
 
@@ -387,7 +346,7 @@ export default function Feed({ shelf }: { shelf: string }) {
         )}
 
         {!shelf && (
-          <div data-tour="modes" className="modes slide" style={{ ["--i" as string]: mode === "you" ? 0 : mode === "all" ? 1 : 2 }}>
+          <div data-tour="modes" className="modes slide" style={{ ["--i" as string]: mode === "you" ? 0 : 1 }}>
             <button
               className={mode === "you" ? "on" : ""}
               onClick={() => setMode("you")}
@@ -398,13 +357,7 @@ export default function Feed({ shelf }: { shelf: string }) {
               className={mode === "all" ? "on" : ""}
               onClick={() => setMode("all")}
             >
-              Sve
-            </button>
-            <button
-              className={mode === "hit" ? "on" : ""}
-              onClick={() => setMode("hit")}
-            >
-              Hitovi
+              Sve ponude
             </button>
           </div>
         )}
@@ -486,7 +439,7 @@ export default function Feed({ shelf }: { shelf: string }) {
                 <select
                   value={sort}
                   onChange={(e) =>
-                    upd("sort", e.target.value === "top" ? "" : e.target.value)
+                    upd("sort", e.target.value)
                   }
                   aria-label="Sortiranje"
                 >
@@ -517,15 +470,15 @@ export default function Feed({ shelf }: { shelf: string }) {
       </div>
       {!loading && items.length === 0 && (
         <Empty
-          shelf={mode === "hit" ? "hit" : shelf}
+          shelf={sp.get("hit") ? "hit" : shelf}
           collecting={!!meta && meta.sale === 0}
           filtered={nFilters > 0 || cats.length > 0 || !!sp.get("q") || !!disc}
           onReset={() => {
             const n = new URLSearchParams();
-            if (mode === "hit") n.set("hit", "1");
+            if (sp.get("hit")) n.set("hit", "1");
             setSp(n, { replace: true });
           }}
-          onAll={() => setMode("all")}
+          onAll={() => setSp(new URLSearchParams({ sve: "1" }), { replace: true })}
         />
       )}
       <div ref={sentinel} className="sentinel" />
