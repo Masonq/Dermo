@@ -111,15 +111,18 @@ export default function Swipe() {
   return (
     <div className="swipe">
       <div className="sw-head">
-        <div>
-          <h1>Swipe</h1>
-          <p className="sub">
-            Desno — sačuvaj. Levo — dalje. {count.all > 0 && <b>{count.like} sačuvano od {count.all}</b>}
-          </p>
-        </div>
+        <span className="sw-count">
+          {count.all > 0 ? (
+            <>
+              <IconHeartFilled size={15} /> {count.like} / {count.all}
+            </>
+          ) : (
+            'Desno — sačuvaj · levo — dalje'
+          )}
+        </span>
         {count.all >= 5 && (
-          <Link to="/?za=1" className="tool on">
-            Moj „Za tebe“ feed →
+          <Link to="/?za=1" className="zchip on sm">
+            Moj „Za tebe“ →
           </Link>
         )}
       </div>

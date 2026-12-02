@@ -12,7 +12,7 @@ const WAISTS = ['24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34'
 const HINT_W: Record<string, string> = { XS: 'EU 34', S: 'EU 36', M: 'EU 38', L: 'EU 40', XL: 'EU 42', XXL: 'EU 44' }
 const HINT_M: Record<string, string> = { XS: 'EU 44', S: 'EU 46', M: 'EU 48', L: 'EU 50', XL: 'EU 52', XXL: 'EU 54' }
 
-export default function Onboarding({ edit = false }: { edit?: boolean }) {
+export default function Onboarding({ edit = false, onDone }: { edit?: boolean; onDone?: () => void }) {
   const cur = useProfile()
   const meta = useMeta()
   const nav = useNavigate()
@@ -22,12 +22,13 @@ export default function Onboarding({ edit = false }: { edit?: boolean }) {
 
   const finish = () => {
     setProfile(p)
-    nav('/')
+    if (onDone) onDone()
+    else nav('/')
   }
   const hints = p.g === 'w' ? HINT_W : HINT_M
 
   return (
-    <div className={'onb' + (edit ? ' edit' : '')}>
+    <div className={'onb' + (edit ? ' edit' : '') + (onDone ? ' in-sheet' : '')}>
       {!edit && (
         <div className="onb-top">
           <Logo />

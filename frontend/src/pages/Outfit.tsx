@@ -1,7 +1,8 @@
-import { IconArrowsShuffle, IconHeart, IconHeartFilled, IconLock, IconLockOpen, IconRefresh, IconSparkles } from '@tabler/icons-react'
+import { IconArrowUpRight, IconArrowsExchange, IconChevronLeft, IconChevronRight, IconHeart, IconHeartFilled, IconLock, IconLockOpen, IconSparkles } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { api, rsdShort, type Card, type Look, type StyleCard } from '../api'
+import { api, rsdShort, type Look, type LookItem, type StyleCard } from '../api'
 import { StoreTag } from '../components/ProductCard'
 import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
@@ -9,7 +10,22 @@ import { ev } from '../track'
 const BUDGETS = [5000, 8000, 12000, 20000]
 const KEY = 'ulov.outfit'
 
-/** A complete look in one style, colours that go together, within budget — from sale items in your size. */
+/** where each piece sits on the board: shoes always get their own near-square tile */
+function areas(items: LookItem[]): string[] {
+  const order = ['a', 'b', 'c']
+  let k = 0
+  return items.map((c) => (c.slot === 'shoes' ? 's' : order[k++] ?? 'c'))
+}
+
+function recount(l: Look): Look {
+  return {
+    ...l,
+    total: l.items.reduce((a, c) => a + c.p, 0),
+    saved: l.items.reduce((a, c) => a + ((c.o ?? c.p) - c.p), 0),
+  }
+}
+
+/** A whole look on one screen: swipe for the next one, tap a piece to change it. */
 export default function Outfit() {
   const profile = useProfile()
   const favs = useFavs()
@@ -23,14 +39,24 @@ export default function Outfit() {
   const [styles, setStyles] = useState<StyleCard[] | null>(null)
   const [style, setStyle] = useState(saved0.style ?? '')
   const [budget, setBudget] = useState(saved0.budget ?? 8000)
-  const [seed, setSeed] = useState(0)
-  const [look, setLook] = useState<Look | null>(null)
-  const [err, setErr] = useState('')
+  const [hist, setHist] = useState<Look[]>([])
+  const [hi, setHi] = useState(-1)
+  const [dir, setDir] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [toast, setToast] = useState('')
   const [locked, setLocked] = useState<Record<string, number>>({})
-  const [swapping, setSwapping] = useState('')
+  const [sheet, setSheet] = useState<number | null>(null)
+  const [dx, setDx] = useState(0)
+  const seed = useRef(0)
   const req = useRef(0)
   const g = profile?.g ?? 'w'
+  const look = hi >= 0 ? hist[hi] : null
+
+  const say = (t: string) => {
+    setToast(t)
+    setTimeout(() => setToast(''), 1700)
+  }
 
   useEffect(() => {
     const q = new URLSearchParams({ g })
@@ -56,216 +82,360 @@ export default function Outfit() {
     [g, profile, style, budget],
   )
 
-  // new look when style / budget / seed change
+  const fetchLook = useCallback(
+    (reset: boolean) => {
+      const id = ++req.current
+      setBusy(true)
+      setErr('')
+      return api
+        .look(body({ seed: seed.current++, locked: reset ? {} : locked }))
+        .then((r) => {
+          if (id !== req.current) return
+          if ('error' in r) {
+            if (reset) setHist([]), setHi(-1)
+            setErr(r.error)
+            if (!reset) say(r.error)
+            return
+          }
+          setDir(1)
+          if (reset) {
+            setHist([r])
+            setHi(0)
+          } else {
+            setHist((h) => [...h, r])
+            setHi((i) => i + 1)
+          }
+        })
+        .catch(() => id === req.current && setErr('Greška. Pokušaj ponovo.'))
+        .finally(() => id === req.current && setBusy(false))
+    },
+    [body, locked],
+  )
+
+  // new style / budget: start over
   useEffect(() => {
     if (!style) return
-    const id = ++req.current
-    setBusy(true)
-    setErr('')
-    api
-      .look(body({ seed, locked }))
-      .then((r) => {
-        if (id !== req.current) return
-        if ('error' in r) {
-          setErr(r.error)
-          setLook(null)
-        } else setLook(r)
-      })
-      .catch(() => id === req.current && setErr('Greška. Pokušaj ponovo.'))
-      .finally(() => id === req.current && setBusy(false))
-  }, [style, budget, seed]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const swap = (slot: string) => {
-    if (!look) return
-    setSwapping(slot)
-    const current = Object.fromEntries(look.items.map((i) => [i.slot, i.id]))
-    api
-      .look(body({ swap: slot, current, seed: Math.floor(Math.random() * 1e6) }))
-      .then((r) => {
-        if ('error' in r) {
-          setErr(r.error)
-          setTimeout(() => setErr(''), 2500)
-        } else setLook({ ...r, name: look.name, why: look.why, ai: look.ai })
-      })
-      .finally(() => setSwapping(''))
-  }
-  const toggleLock = (slot: string, id: number) =>
-    setLocked((l) => {
-      const n = { ...l }
-      if (n[slot] === id) delete n[slot]
-      else n[slot] = id
-      return n
-    })
-  const changeStyle = (k: string) => {
+    seed.current = 0
     setLocked({})
-    setSeed(0)
-    setStyle(k)
+    fetchLook(true)
+  }, [style, budget, g]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const next = () => {
+    if (busy) return
+    if (hi < hist.length - 1) {
+      setDir(1)
+      setHi(hi + 1)
+    } else fetchLook(false)
+  }
+  const prev = () => {
+    if (hi > 0) {
+      setDir(-1)
+      setHi(hi - 1)
+    }
+  }
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (sheet !== null || (e.target as HTMLElement).closest('input, textarea')) return
+      if (e.key === 'ArrowRight') next()
+      if (e.key === 'ArrowLeft') prev()
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  })
+
+  // swipe between looks
+  const drag = useRef({ x: 0, y: 0, on: false, moved: false, axis: '' })
+  const onDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    drag.current = { x: e.clientX, y: e.clientY, on: true, moved: false, axis: '' }
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d.on) return
+    const mx = e.clientX - d.x
+    const my = e.clientY - d.y
+    if (!d.axis && Math.hypot(mx, my) > 8) d.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'
+    if (d.axis === 'x') {
+      d.moved = true
+      setDx(mx)
+    }
+  }
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d.on) return
+    d.on = false
+    const mx = e.clientX - d.x
+    setDx(0)
+    if (d.axis === 'x') {
+      if (mx < -70) next()
+      else if (mx > 70) prev()
+    }
   }
 
   const allSaved = !!look?.items.length && look.items.every((c) => favs.some((f) => f.id === c.id))
+  const save = () => {
+    if (!look) return
+    look.items.forEach((c) => {
+      const was = favs.some((f) => f.id === c.id)
+      if (toggleFav(c.id, c.p, !allSaved) && !was) ev('fav', c.id)
+    })
+    say(allSaved ? 'Uklonjeno iz omiljenih' : 'Look je u omiljenima')
+  }
+
+  const replace = (i: number, c: LookItem) => {
+    if (!look) return
+    const nl = recount({ ...look, items: look.items.map((x, k) => (k === i ? c : x)) })
+    setHist((h) => h.map((x, k) => (k === hi ? nl : x)))
+    if (locked[c.slot]) setLocked((l) => ({ ...l, [c.slot]: c.id }))
+    setDir(0)
+    say('Zamenjeno')
+  }
+
+  const toggleLock = (c: LookItem) =>
+    setLocked((l) => {
+      const n = { ...l }
+      if (n[c.slot] === c.id) delete n[c.slot]
+      else n[c.slot] = c.id
+      return n
+    })
+
   const cur = styles?.find((s) => s.k === style)
+  const area = look ? areas(look.items) : []
+  const nLock = Object.keys(locked).length
 
   return (
-    <div className="outfit">
-      <section className="feed-head">
-        <h1>Složi autfit</h1>
-        <p className="sub">Izaberi stil — složićemo ceo look sa popusta, u tvojoj veličini.</p>
-      </section>
-
-      <div className="styles-row">
-        {(styles ?? Array.from({ length: 6 }).map(() => null)).map((s, i) =>
-          s ? (
-            <button key={s.k} className={'style-c' + (s.k === style ? ' on' : '')} onClick={() => changeStyle(s.k)} style={{ ['--i' as string]: i }}>
-              <span className={'sc-ph' + (s.f ? ' contain' : '')}>{s.i && <img src={s.i} alt="" loading="lazy" />}</span>
-              <b>{s.n}</b>
-            </button>
+    <div className="ofx">
+      <div className="ofx-top">
+        <div className="ofx-styles" role="tablist" aria-label="Stil">
+          {(styles ?? Array.from({ length: 5 }).map(() => null)).map((s, i) =>
+            s ? (
+              <button key={s.k} role="tab" aria-selected={s.k === style} className={'zchip' + (s.k === style ? ' on' : '')} onClick={() => setStyle(s.k)}>
+                {s.n}
+              </button>
+            ) : (
+              <span key={i} className="zchip sk" />
+            ),
+          )}
+        </div>
+        <div className="ofx-row">
+          <div className="zseg" role="radiogroup" aria-label="Budžet do">
+            {BUDGETS.map((b) => (
+              <button key={b} role="radio" aria-checked={b === budget} className={b === budget ? 'on' : ''} onClick={() => setBudget(b)}>
+                {rsdShort(b)}
+              </button>
+            ))}
+          </div>
+          {look && look.saved > 0 && <span className="ofx-save" title="Ušteda">−{rsdShort(look.saved)}</span>}
+        </div>
+        <div className="ofx-title">
+          {look ? (
+            <>
+              <h1 key={look.name}>
+                {look.name}
+                {look.ai && (
+                  <i className="ai">
+                    <IconSparkles size={13} /> AI
+                  </i>
+                )}
+              </h1>
+              <p>{look.why}</p>
+            </>
+          ) : err && !busy ? (
+            <>
+              <h1>Nema dovoljno stvari</h1>
+              <p>{err} Probaj drugi stil ili veći budžet.</p>
+            </>
           ) : (
-            <div key={i} className="style-c sk">
-              <span className="sc-ph" />
-            </div>
-          ),
-        )}
+            <>
+              <div className="line w80 tall" />
+              <div className="line w60" />
+            </>
+          )}
+        </div>
       </div>
 
-      <div className="budget-seg" role="radiogroup" aria-label="Budžet">
-        <span>Budžet do</span>
-        <div>
-          {BUDGETS.map((b) => (
-            <button key={b} role="radio" aria-checked={b === budget} className={b === budget ? 'on' : ''} onClick={() => (setLocked({}), setBudget(b))}>
-              {rsdShort(b)}
-            </button>
+      <div
+        className="ofx-stage"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={() => ((drag.current.on = false), setDx(0))}
+      >
+        {look ? (
+          <div
+            key={hi + ':' + look.items.map((c) => c.id).join(',')}
+            className={'board n' + look.items.length + (dir > 0 ? ' in-r' : dir < 0 ? ' in-l' : '') + (busy ? ' busy' : '') + (dx ? ' drag' : '')}
+            style={dx ? { transform: `translateX(${dx * 0.6}px) rotate(${dx / 70}deg)` } : undefined}
+          >
+            {look.items.map((c, i) => (
+              <button
+                key={c.slot}
+                className={'tile g' + area[i] + (c.fit ? ' contain' : '') + (c.slot === 'shoes' ? ' shoes' : '') + (locked[c.slot] === c.id ? ' locked' : '')}
+                onClick={() => !drag.current.moved && setSheet(i)}
+                aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
+              >
+                <img src={c.i} alt="" draggable={false} />
+                <span className="tag">
+                  {c.label} · {rsdShort(c.p)}
+                </span>
+                <span className="sw">{locked[c.slot] === c.id ? <IconLock size={16} /> : <IconArrowsExchange size={17} />}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className={'board n3 sk' + (err && !busy ? ' empty' : '')}>
+            <span className="tile ga" />
+            <span className="tile gb" />
+            <span className="tile gs" />
+          </div>
+        )}
+        {busy && look && <div className="ofx-busy">Stilista slaže look…</div>}
+      </div>
+
+      <div className="ofx-foot">
+        <div className="ofx-dots" aria-hidden="true">
+          {hist.slice(-8).map((_, k) => (
+            <i key={k} className={k + Math.max(0, hist.length - 8) === hi ? 'on' : ''} />
           ))}
         </div>
+        <p className="ofx-hint">
+          {nLock ? `Zadržano: ${nLock} · ` : ''}
+          <span className="m-only">Prevuci za drugi look</span>
+          <span className="d-only">← → za drugi look</span> · dodirni stvar da je zameniš
+        </p>
       </div>
 
-      {err && !look && !busy && (
-        <div className="empty">
-          <h3>Nema dovoljno stvari</h3>
-          <p>{err} Probaj drugi stil ili veći budžet.</p>
-        </div>
-      )}
-      {err && look && <div className="toast">{err}</div>}
+      <div className="ofx-bar">
+        <button className="nav" onClick={prev} disabled={hi <= 0} aria-label="Prethodni look">
+          <IconChevronLeft size={24} stroke={2.4} />
+        </button>
+        <button className={'save' + (allSaved ? ' on' : '')} onClick={save} disabled={!look}>
+          {allSaved ? <IconHeartFilled size={20} /> : <IconHeart size={20} stroke={2.2} />}
+          <span>{allSaved ? 'Sačuvano' : 'Sačuvaj look'}</span>
+          {look && <small>{rsdShort(look.total)} RSD</small>}
+        </button>
+        <button className="nav" onClick={next} disabled={busy && !look} aria-label="Sledeći look">
+          <IconChevronRight size={24} stroke={2.4} />
+        </button>
+      </div>
 
-      {(look || busy) && (
-        <section className={'look-card' + (busy ? ' busy' : '')}>
-          <div className="lc-head">
-            <span className="lc-style">
-              {cur?.n ?? ''}
-              {look?.ai && (
-                <i className="ai">
-                  <IconSparkles size={13} /> AI stilista
-                </i>
-              )}
-            </span>
-            {!look ? (
-              <>
-                <div className="line w60 tall" />
-                <div className="line w80" />
-              </>
-            ) : (
-              <>
-                <h2 key={look.name}>{look.name}</h2>
-                <p>{look.why}</p>
-              </>
-            )}
-          </div>
-          <div className={'lc-grid n' + (look?.items.length ?? 3)}>
-            {!look
-              ? [0, 1, 2].map((i) => (
-                  <div key={i} className="lc-item sk">
-                    <div className="lc-ph" />
-                  </div>
-                ))
-              : look.items.map((c, i) => (
-                  <Piece
-                    key={c.slot + c.id}
-                    c={c}
-                    i={i}
-                    locked={locked[c.slot] === c.id}
-                    swapping={swapping === c.slot}
-                    onLock={() => toggleLock(c.slot, c.id)}
-                    onSwap={() => swap(c.slot)}
-                  />
-                ))}
-          </div>
-          {busy && <div className="lc-busy">Stilista slaže look…</div>}
-        </section>
-      )}
-
-      {look && (
-        <>
-          <div className="look-sum">
-            <div>
-              <span className="muted">Ukupno</span>
-              <b>{rsdShort(look.total)} RSD</b>
-            </div>
-            <div>
-              <span className="muted">Ušteda</span>
-              <b className="good">{rsdShort(look.saved)} RSD</b>
-            </div>
-          </div>
-          <div className="look-btns">
-            <button className="primary big" onClick={() => setSeed((s) => s + 1)} disabled={busy}>
-              <IconArrowsShuffle size={20} /> {Object.keys(locked).length ? 'Složi ostalo' : 'Drugi look'}
-            </button>
-            <button
-              className={'ghost-b' + (allSaved ? ' on' : '')}
-              onClick={() =>
-                look.items.forEach((c) => {
-                  const was = favs.some((f) => f.id === c.id)
-                  if (toggleFav(c.id, c.p, !allSaved) && !was) ev('fav', c.id)
-                })
-              }
-            >
-              {allSaved ? <IconHeartFilled size={20} /> : <IconHeart size={20} />} {allSaved ? 'Sačuvano' : 'Sačuvaj look'}
-            </button>
-          </div>
-          <p className="fine">Katanac zadržava stvar, a „Složi ostalo“ menja samo ostatak looka.</p>
-        </>
-      )}
+      {toast && <div className="ztoast">{toast}</div>}
+      {sheet !== null &&
+        look?.items[sheet] &&
+        createPortal(
+          <SwapSheet
+            cur={look.items[sheet]}
+            look={look}
+            body={body}
+            styleName={cur?.n ?? ''}
+            locked={locked[look.items[sheet].slot] === look.items[sheet].id}
+            onLock={() => toggleLock(look.items[sheet])}
+            onPick={(c) => replace(sheet, c)}
+            onClose={() => setSheet(null)}
+          />,
+          document.body,
+        )}
     </div>
   )
 }
 
-function Piece({
-  c,
-  i,
+function SwapSheet({
+  cur,
+  look,
+  body,
+  styleName,
   locked,
-  swapping,
   onLock,
-  onSwap,
+  onPick,
+  onClose,
 }: {
-  c: Card & { slot: string; label: string }
-  i: number
+  cur: LookItem
+  look: Look
+  body: (x: object) => object
+  styleName: string
   locked: boolean
-  swapping: boolean
   onLock: () => void
-  onSwap: () => void
+  onPick: (c: LookItem) => void
+  onClose: () => void
 }) {
+  const [alts, setAlts] = useState<LookItem[] | null>(null)
+  const [out, setOut] = useState(false)
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    const current = Object.fromEntries(look.items.map((x) => [x.slot, x.id]))
+    api
+      .alts(body({ swap: cur.slot, current, seed: 1 }))
+      .then((r) => ('error' in r ? (setAlts([]), setMsg(r.error)) : setAlts(r.alts)))
+      .catch(() => (setAlts([]), setMsg('Greška. Pokušaj ponovo.')))
+  }, [cur, look, body])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  })
+  const close = () => {
+    setOut(true)
+    setTimeout(onClose, 200)
+  }
   return (
-    <div className={'lc-item' + (swapping ? ' swapping' : '') + (locked ? ' locked' : '')} style={{ ['--i' as string]: i }}>
-      <Link to={`/p/${c.id}`} className={'lc-ph' + (c.fit ? ' contain' : '')}>
-        <img src={c.i} alt={c.t} loading="lazy" />
-        {c.d > 0 && <span className="badge">−{c.d}%</span>}
-      </Link>
-      <div className="lc-acts">
-        <button onClick={onLock} className={locked ? 'on' : ''} aria-label={locked ? 'Otključaj' : 'Zadrži ovu stvar'} title={locked ? 'Otključaj' : 'Zadrži ovu stvar'}>
-          {locked ? <IconLock size={17} /> : <IconLockOpen size={17} />}
-        </button>
-        <button onClick={onSwap} disabled={locked || swapping} aria-label="Zameni ovu stvar" title="Zameni ovu stvar">
-          <IconRefresh size={17} className={swapping ? 'spin' : ''} />
-        </button>
-      </div>
-      <div className="lc-info">
-        <span className="lc-slot">{c.label}</span>
-        <div className="row1">
-          <span className="brand-n">{c.b}</span>
-          <StoreTag slug={c.s} brand={c.b} />
+    <div className={'zsheet-wrap' + (out ? ' out' : '')} onClick={close}>
+      <div className="zsheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={'Zameni: ' + cur.label}>
+        <div className="grab" />
+        <div className="zs-cur">
+          <Link to={`/p/${cur.id}`} className={'zs-ph' + (cur.fit ? ' contain' : '') + (cur.slot === 'shoes' ? ' shoes' : '')}>
+            <img src={cur.i} alt="" />
+          </Link>
+          <div className="zs-info">
+            <span className="zs-slot">{cur.label}</span>
+            <div className="row1">
+              <span className="brand-n">{cur.b}</span>
+              <StoreTag slug={cur.s} brand={cur.b} />
+            </div>
+            <div className="title">{cur.t}</div>
+            <div className="prices">
+              <b className="sale">{rsdShort(cur.p)}</b>
+              {cur.o && <s>{rsdShort(cur.o)}</s>}
+              <span className="cur">RSD</span>
+            </div>
+          </div>
         </div>
-        <div className="title">{c.t}</div>
-        <div className="prices">
-          <b className="sale">{rsdShort(c.p)}</b>
-          {c.o && <s>{rsdShort(c.o)}</s>}
+        <div className="zs-acts">
+          <button className={'zbtn' + (locked ? ' on' : '')} onClick={onLock}>
+            {locked ? <IconLock size={18} /> : <IconLockOpen size={18} />} {locked ? 'Zadržano' : 'Zadrži u sledećim'}
+          </button>
+          <Link to={`/p/${cur.id}`} className="zbtn">
+            Otvori <IconArrowUpRight size={18} />
+          </Link>
+        </div>
+        <h3>Zameni sa</h3>
+        <p className="zs-sub">{styleName ? `${styleName} · ` : ''}boje koje se slažu sa ostatkom looka</p>
+        <div className="zs-alts">
+          {alts === null &&
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="zs-alt sk">
+                <span className="zs-aph" />
+              </div>
+            ))}
+          {alts?.length === 0 && <p className="zs-none">{msg || 'Nema drugih stvari koje se uklapaju.'}</p>}
+          {alts?.map((a) => (
+            <button
+              key={a.id}
+              className="zs-alt"
+              onClick={() => {
+                onPick(a)
+                close()
+              }}
+            >
+              <span className={'zs-aph' + (a.fit ? ' contain' : '') + (a.slot === 'shoes' ? ' shoes' : '')}>
+                <img src={a.i} alt="" loading="lazy" />
+                {a.d > 0 && <em>−{a.d}%</em>}
+              </span>
+              <b>{a.b}</b>
+              <span>{a.t}</span>
+              <strong>{rsdShort(a.p)} RSD</strong>
+            </button>
+          ))}
         </div>
       </div>
     </div>

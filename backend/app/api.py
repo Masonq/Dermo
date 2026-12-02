@@ -572,7 +572,12 @@ def look(body: dict = Body(...)):
             cands = [(p, f) for p, f in pools.get(swap, []) if p.id != current.get(swap) and p.price <= rest]
             if not cands:
                 return {"error": "Nema druge stvari koja se uklapa u budžet."}
-            scored = sorted(cands, key=lambda x: -(x[1] + styling.harmony(others + [x[0].color], style) * 1.5))[:6]
+            ranked = sorted(cands, key=lambda x: -(x[1] + styling.harmony(others + [x[0].color], style) * 1.5))
+            # list of alternatives for one piece (the "zameni" sheet)
+            if body.get("alts"):
+                n = max(1, min(16, int(body.get("alts") or 8)))
+                return {"alts": [{"slot": swap, "label": styling.SLOT_LABEL[swap], **_card(p, stores[p.store_id], mine)} for p, _ in ranked[:n]]}
+            scored = ranked[:6]
             keep[swap] = rnd.choice(scored)
             return _look_out(style, keep, stores, mine)
 

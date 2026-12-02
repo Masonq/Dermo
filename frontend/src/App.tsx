@@ -1,37 +1,60 @@
-import { IconCards, IconFlame, IconHanger, IconHeart, IconUserCircle } from '@tabler/icons-react'
-import { createContext, useContext, useEffect, useState } from 'react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { api, type Meta } from './api'
-import Logo from './components/Logo'
-import Admin from './pages/Admin'
-import Favorites from './pages/Favorites'
-import Feed from './pages/Feed'
-import Onboarding from './pages/Onboarding'
-import Outfit from './pages/Outfit'
-import Product from './pages/Product'
-import Swipe from './pages/Swipe'
-import { profileLabel, useFavs, useProfile } from './state'
-import { visitOncePerDay } from './track'
+import {
+  IconCards,
+  IconFlame,
+  IconHanger,
+  IconHeart,
+  IconUserCircle,
+} from "@tabler/icons-react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { api, type Meta } from "./api";
+import Logo from "./components/Logo";
+import Admin from "./pages/Admin";
+import Favorites from "./pages/Favorites";
+import Feed from "./pages/Feed";
+import Onboarding from "./pages/Onboarding";
+import Outfit from "./pages/Outfit";
+import Product from "./pages/Product";
+import Swipe from "./pages/Swipe";
+import { profileLabel, useFavs, useProfile } from "./state";
+import { visitOncePerDay } from "./track";
 
-const MetaCtx = createContext<Meta | null>(null)
-export const useMeta = () => useContext(MetaCtx)
+const MetaCtx = createContext<Meta | null>(null);
+export const useMeta = () => useContext(MetaCtx);
 
 export default function App() {
-  const profile = useProfile()
-  const favs = useFavs()
-  const [meta, setMeta] = useState<Meta | null>(null)
-  const loc = useLocation()
+  const profile = useProfile();
+  const favs = useFavs();
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const loc = useLocation();
 
   useEffect(() => {
-    api.meta().then(setMeta).catch(() => {})
-    visitOncePerDay()
-  }, [])
+    api
+      .meta()
+      .then(setMeta)
+      .catch(() => {});
+    visitOncePerDay();
+  }, []);
+  const [sizes, setSizes] = useState(false);
   useEffect(() => {
-    window.scrollTo({ top: 0 })
-  }, [loc.pathname])
+    window.scrollTo({ top: 0 });
+    setSizes(false);
+  }, [loc.pathname]);
+  const isAdmin = loc.pathname.startsWith("/admin");
+  useEffect(() => {
+    document.documentElement.classList.toggle("light", isAdmin);
+  }, [isAdmin]);
 
-  if (loc.pathname.startsWith('/admin')) return <Admin />
-  if (!profile && !loc.pathname.startsWith('/p/')) return <MetaCtx.Provider value={meta}><Onboarding /></MetaCtx.Provider>
+  if (isAdmin) return <Admin />;
+  const full = loc.pathname === "/autfit" || loc.pathname === "/swipe";
+  const pdp = loc.pathname.startsWith("/p/");
+  if (!profile && !loc.pathname.startsWith("/p/"))
+    return (
+      <MetaCtx.Provider value={meta}>
+        <Onboarding />
+      </MetaCtx.Provider>
+    );
 
   return (
     <MetaCtx.Provider value={meta}>
@@ -41,23 +64,34 @@ export default function App() {
             <Logo />
           </Link>
           <nav className="top-nav">
-            <NavLink to="/" end>Ponude</NavLink>
+            <NavLink to="/" end>
+              Ponude
+            </NavLink>
             <NavLink to="/swipe">Swipe</NavLink>
             <NavLink to="/autfit">Složi autfit</NavLink>
             <NavLink to="/poslednje">Poslednje veličine</NavLink>
             <NavLink to="/omiljeno">
-              Omiljeno{favs.length > 0 && <span className="count">{favs.length}</span>}
+              Omiljeno
+              {favs.length > 0 && <span className="count">{favs.length}</span>}
             </NavLink>
           </nav>
           {profile && (
-            <Link to="/profil" className="me" title="Moje veličine">
-              <span className="me-g">{profile.g === 'w' ? 'Žene' : 'Muškarci'}</span>
-              <span className="me-s">{profileLabel(profile) || 'Veličine'}</span>
-            </Link>
+            <button
+              className="me"
+              title="Moje veličine"
+              onClick={() => setSizes(true)}
+            >
+              <span className="me-g">
+                {profile.g === "w" ? "Žene" : "Muškarci"}
+              </span>
+              <span className="me-s">
+                {profileLabel(profile) || "Veličine"}
+              </span>
+            </button>
           )}
         </div>
       </header>
-      <main className="page">
+      <main className={"page" + (full ? " full" : "")}>
         <Routes>
           <Route path="/" element={<Feed shelf="" />} />
           <Route path="/zene" element={<Feed shelf="" />} />
@@ -71,15 +105,21 @@ export default function App() {
           <Route path="*" element={<Feed shelf="" />} />
         </Routes>
       </main>
-      <footer className="foot">
-        <Logo small />
-        <p>
-          Ulov skuplja popuste iz online prodavnica u Srbiji i proverava da li je cena zaista pala. Kupovina se obavlja
-          na sajtu prodavnice.
-        </p>
-        {meta?.updated && <p className="muted">Cene ažurirane: {new Date(meta.updated).toLocaleString('sr-RS')}</p>}
-      </footer>
-      <nav className="tabbar">
+      {!full && (
+        <footer className="foot">
+          <Logo small />
+          <p>
+            Ulov skuplja popuste iz online prodavnica u Srbiji i proverava da li
+            je cena zaista pala. Kupovina se obavlja na sajtu prodavnice.
+          </p>
+          {meta?.updated && (
+            <p className="muted">
+              Cene ažurirane: {new Date(meta.updated).toLocaleString("sr-RS")}
+            </p>
+          )}
+        </footer>
+      )}
+      <nav className={"tabbar" + (pdp ? " hide-m" : "")}>
         <NavLink to="/" end>
           <IconFlame size={23} stroke={1.8} />
           <span>Ponude</span>
@@ -95,15 +135,55 @@ export default function App() {
         <NavLink to="/omiljeno">
           <span className="tab-ic">
             <IconHeart size={23} stroke={1.8} />
-            {favs.length > 0 && <i className="dot">{favs.length > 99 ? '99' : favs.length}</i>}
+            {favs.length > 0 && (
+              <i className="dot">{favs.length > 99 ? "99" : favs.length}</i>
+            )}
           </span>
           <span>Omiljeno</span>
         </NavLink>
-        <NavLink to="/profil">
+        <button
+          className={sizes || loc.pathname === "/profil" ? "active" : ""}
+          onClick={() => setSizes(true)}
+        >
           <IconUserCircle size={23} stroke={1.8} />
           <span>Veličine</span>
-        </NavLink>
+        </button>
       </nav>
+      {sizes &&
+        createPortal(
+          <SizesSheet onClose={() => setSizes(false)} />,
+          document.body,
+        )}
     </MetaCtx.Provider>
-  )
+  );
+}
+
+function SizesSheet({ onClose }: { onClose: () => void }) {
+  const [out, setOut] = useState(false);
+  const close = () => {
+    setOut(true);
+    setTimeout(onClose, 200);
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("keydown", k);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", k);
+      document.body.style.overflow = "";
+    };
+  });
+  return (
+    <div className={"zsheet-wrap" + (out ? " out" : "")} onClick={close}>
+      <div
+        className="zsheet tall"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-label="Moje veličine"
+      >
+        <div className="grab" />
+        <Onboarding edit onDone={close} />
+      </div>
+    </div>
+  );
 }
