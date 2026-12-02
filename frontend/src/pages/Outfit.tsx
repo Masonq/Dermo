@@ -10,6 +10,9 @@ import { ev } from '../track'
 const BUDGETS = [5000, 8000, 12000, 20000]
 const KEY = 'ulov.outfit'
 
+// the looks you flipped through survive opening a piece and coming back
+let kept: { at: number; g: string; style: string; budget: number; hist: Look[]; hi: number; locked: Record<string, number>; seed: number } | null = null
+
 /** where each piece sits on the board: shoes always get their own near-square tile */
 function areas(items: LookItem[]): string[] {
   const order = ['a', 'b', 'c']
@@ -37,18 +40,20 @@ export default function Outfit() {
     }
   })()
   const [styles, setStyles] = useState<StyleCard[] | null>(null)
-  const [style, setStyle] = useState(saved0.style ?? '')
-  const [budget, setBudget] = useState(saved0.budget ?? 8000)
-  const [hist, setHist] = useState<Look[]>([])
-  const [hi, setHi] = useState(-1)
+  const k0 = kept && Date.now() - kept.at < 30 * 60 * 1000 && kept.g === (profile?.g ?? 'w') ? kept : null
+  const [style, setStyle] = useState(k0?.style ?? saved0.style ?? '')
+  const [budget, setBudget] = useState(k0?.budget ?? saved0.budget ?? 8000)
+  const [hist, setHist] = useState<Look[]>(k0?.hist ?? [])
+  const [hi, setHi] = useState(k0?.hi ?? -1)
   const [dir, setDir] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [toast, setToast] = useState('')
-  const [locked, setLocked] = useState<Record<string, number>>({})
+  const [locked, setLocked] = useState<Record<string, number>>(k0?.locked ?? {})
   const [sheet, setSheet] = useState<number | null>(null)
   const [dx, setDx] = useState(0)
-  const seed = useRef(0)
+  const seed = useRef(k0?.seed ?? 0)
+  const restoredRef = useRef(!!k0?.hist.length)
   const req = useRef(0)
   const g = profile?.g ?? 'w'
   const look = hi >= 0 ? hist[hi] : null
@@ -114,7 +119,15 @@ export default function Outfit() {
 
   // new style / budget: start over
   useEffect(() => {
+    if (style && hist.length) kept = { at: Date.now(), g, style, budget, hist, hi, locked, seed: seed.current }
+  }, [g, style, budget, hist, hi, locked])
+
+  useEffect(() => {
     if (!style) return
+    if (restoredRef.current) {
+      restoredRef.current = false
+      return
+    }
     seed.current = 0
     setLocked({})
     fetchLook(true)

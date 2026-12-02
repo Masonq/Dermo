@@ -9,7 +9,12 @@ import {
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigationType,
+  useSearchParams,
+} from "react-router-dom";
+import { saveData, snap } from "../nav";
 import { api, type Card, type Trend } from "../api";
 import { useMeta } from "../App";
 import {
@@ -80,11 +85,29 @@ export default function Feed({ shelf }: { shelf: string }) {
         ? "all"
         : "you";
   const key = base.toString() + "|" + mode;
-  const [items, setItems] = useState<Card[]>([]);
-  const [total, setTotal] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [done, setDone] = useState(false);
+  // coming back: take the list exactly as it was (same items, same order)
+  const loc = useLocation();
+  const navType = useNavigationType();
+  type FeedSnap = {
+    key: string;
+    items: Card[];
+    total: number | null;
+    page: number;
+    done: boolean;
+  };
+  const [restored] = useState(() => {
+    const d = navType === "POP" ? snap<FeedSnap>(loc.key)?.data : undefined;
+    return d && d.key === key && d.items.length ? d : null;
+  });
+  const [items, setItems] = useState<Card[]>(restored?.items ?? []);
+  const [total, setTotal] = useState<number | null>(restored?.total ?? null);
+  const [page, setPage] = useState(restored?.page ?? 1);
+  const [loading, setLoading] = useState(!restored);
+  const [done, setDone] = useState(restored?.done ?? false);
+  const skipFirst = useRef(!!restored);
+  useEffect(() => {
+    if (!loading) saveData(loc.key, { key, items, total, page, done });
+  }, [items, total, page, done, loading, key, loc.key]);
   const [sheet, setSheet] = useState(false);
   const [q, setQ] = useState(sp.get("q") ?? "");
   const [showSearch, setShowSearch] = useState(false);
@@ -142,6 +165,10 @@ export default function Feed({ shelf }: { shelf: string }) {
   );
 
   useEffect(() => {
+    if (skipFirst.current) {
+      skipFirst.current = false;
+      return;
+    }
     const id = ++req.current;
     resetSeen();
     setLoading(true);

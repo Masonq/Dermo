@@ -5,9 +5,24 @@ import {
   IconHeart,
   IconUserCircle,
 } from "@tabler/icons-react";
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import {
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigationType,
+} from "react-router-dom";
+import { lastOpened, saveY, snap } from "./nav";
 import { api, type Meta } from "./api";
 import Logo from "./components/Logo";
 import Admin from "./pages/Admin";
@@ -37,10 +52,55 @@ export default function App() {
     visitOncePerDay();
   }, []);
   const [sizes, setSizes] = useState(false);
+  const navType = useNavigationType();
+  // remember the scroll position of every history entry
+  const curKey = useRef(loc.key);
+  useLayoutEffect(() => {
+    curKey.current = loc.key;
+  }, [loc.key]);
   useEffect(() => {
-    window.scrollTo({ top: 0 });
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    let raf = 0;
+    const on = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => saveY(curKey.current, window.scrollY));
+    };
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  // new page → top; "back" → exactly where you were, pointing at the item you opened
+  useEffect(() => {
     setSizes(false);
-  }, [loc.pathname]);
+    if (navType === "REPLACE") return;
+    const s = navType === "POP" ? snap(loc.key) : null;
+    if (!s) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    let tries = 0;
+    let t: ReturnType<typeof setTimeout>;
+    const go = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (max >= s.y - 2 || tries++ > 40) {
+        window.scrollTo(0, Math.min(s.y, Math.max(0, max)));
+        const id = lastOpened();
+        const el = id
+          ? document.querySelector<HTMLElement>(`.card[data-pid="${id}"]`)
+          : null;
+        if (el) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom < 80 || r.top > window.innerHeight - 80)
+            el.scrollIntoView({ block: "center" });
+          el.classList.add("was");
+          setTimeout(() => el.classList.remove("was"), 1600);
+        }
+        return;
+      }
+      t = setTimeout(go, 50);
+    };
+    go();
+    return () => clearTimeout(t);
+  }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const isAdmin = loc.pathname.startsWith("/admin");
   useEffect(() => {
     document.documentElement.classList.toggle("light", isAdmin);

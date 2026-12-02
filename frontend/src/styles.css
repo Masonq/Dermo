@@ -1044,3 +1044,6 @@ img.broken { visibility: hidden; }
 .cchip.on small { color: rgba(11, 11, 13, 0.6); }
 .cchip.sk { animation: shimmer 1.4s linear infinite; background: linear-gradient(110deg, var(--sk1) 30%, var(--sk2) 50%, var(--sk1) 70%); background-size: 300% 100%; box-shadow: none; }
 @media (hover: hover) { .cchip:not(.on):hover { box-shadow: inset 0 0 0 1px var(--line2); background: var(--card2); } .cchip:not(.on):hover .cc-ic { background: var(--bg); } }
+/* the card you came back from */
+.card .ph { outline: 3px solid transparent; outline-offset: 3px; transition: outline-color 0.5s; }
+.card.was .ph { outline-color: var(--lime); }

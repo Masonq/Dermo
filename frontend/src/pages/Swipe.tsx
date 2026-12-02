@@ -4,16 +4,20 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api, rsdShort, type Card } from '../api'
 import { StoreTag } from '../components/ProductCard'
 import { toggleFav, useProfile } from '../state'
-import { ev, getSwiped, getTaste, learn, markSwiped, undoSwiped } from '../track'
+import { ev, getSwiped, learn, markSwiped, undoSwiped, visitor } from '../track'
 
 type Gone = { c: Card; like: boolean }
 
 /** One item at a time: right = save, left = next. Every swipe teaches the "Za tebe" feed. */
+// the deck survives opening an item and coming back
+let keptDeck: { at: number; g: string; deck: Card[] } | null = null
+
 export default function Swipe() {
   const profile = useProfile()
   const nav = useNavigate()
-  const [deck, setDeck] = useState<Card[]>([])
-  const [loading, setLoading] = useState(true)
+  const k0 = keptDeck && Date.now() - keptDeck.at < 30 * 60 * 1000 && keptDeck.g === profile?.g ? keptDeck : null
+  const [deck, setDeck] = useState<Card[]>(k0?.deck ?? [])
+  const [loading, setLoading] = useState(!k0)
   const [drag, setDrag] = useState({ x: 0, y: 0, on: false })
   const [fly, setFly] = useState<0 | 1 | -1>(0)
   const [history, setHistory] = useState<Gone[]>([])
@@ -24,15 +28,12 @@ export default function Swipe() {
 
   const fetchMore = useCallback(
     async (have: Card[]) => {
-      const t = getTaste()
       const r = await api.foryou({
+        v: visitor,
         g: profile?.g,
         letter: profile?.letter,
         shoe: profile?.shoe,
         waist: profile?.waist,
-        b: t.b,
-        c: t.c,
-        col: t.col,
         ex: [...getSwiped(), ...have.map((c) => c.id)].slice(0, 400),
         per: 20,
       })
@@ -42,6 +43,15 @@ export default function Swipe() {
   )
 
   useEffect(() => {
+    if (deck.length) keptDeck = { at: Date.now(), g: profile?.g ?? '', deck }
+  }, [deck, profile])
+
+  const restored = useRef(!!k0)
+  useEffect(() => {
+    if (restored.current) {
+      restored.current = false
+      return
+    }
     setLoading(true)
     fetchMore([])
       .then((x) => setDeck(x))

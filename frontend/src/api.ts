@@ -52,10 +52,20 @@ export type Item = Card & {
   similar: Card[]
 }
 
+// short in-memory cache: going "back" redraws the page instantly instead of refetching
+const memo = new Map<string, { at: number; p: Promise<unknown> }>()
+const TTL = 3 * 60 * 1000
 async function get<T>(url: string): Promise<T> {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(String(r.status))
-  return r.json()
+  const hit = memo.get(url)
+  if (hit && Date.now() - hit.at < TTL) return hit.p as Promise<T>
+  const p = fetch(url).then((r) => {
+    if (!r.ok) throw new Error(String(r.status))
+    return r.json()
+  })
+  memo.set(url, { at: Date.now(), p })
+  p.catch(() => memo.delete(url))
+  if (memo.size > 300) memo.delete(memo.keys().next().value as string)
+  return p as Promise<T>
 }
 
 export const api = {

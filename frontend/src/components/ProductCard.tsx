@@ -11,6 +11,7 @@ import { rsdShort, type Card } from "../api";
 import { useMeta } from "../App";
 import { toggleFav, useFavs } from "../state";
 import { ev, learn, watchSeen } from "../track";
+import { setLastOpened } from "../nav";
 
 export function StoreTag({
   slug,
@@ -144,7 +145,9 @@ function ProductCard({
             g.long = false;
             return;
           }
-          if (!g.touch || (e.target as HTMLElement).closest(".fav")) return;
+          if ((e.target as HTMLElement).closest(".fav")) return;
+          setLastOpened(c.id);
+          if (!g.touch) return;
           // touch: wait a moment to tell a single tap (open) from a double tap (like)
           e.preventDefault();
           const now = Date.now();
