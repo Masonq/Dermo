@@ -37,8 +37,12 @@ sudo -u postgres psql -tAc "select 1 from pg_database where datname='ulov'" | gr
 
 # backend
 [ -d .venv ] || python3 -m venv .venv
-.venv/bin/pip install -q --upgrade pip
-.venv/bin/pip install -q -r backend/requirements.txt
+# packages only when the list changed (saves minutes on every deploy)
+REQ=$(sha1sum backend/requirements.txt | cut -c1-12)
+if [ "$(cat .venv/.req 2>/dev/null)" != "$REQ" ]; then
+  .venv/bin/pip install -q --upgrade pip
+  .venv/bin/pip install -q -r backend/requirements.txt && echo "$REQ" > .venv/.req
+fi
 (cd backend && ../.venv/bin/python -m pytest -q tests) || { echo "TESTS FAILED"; exit 1; }
 echo "== database tables"
 # leftovers of an interrupted deploy must not hold the tables
@@ -58,7 +62,11 @@ fi
 
 # frontend (hashed file names + html never cached = no manual cache clearing after deploys)
 echo "== site build: installing packages and building (1-4 min, no output while it works)"
-(cd frontend && npm ci --no-audit --no-fund && npm run build)
+LOCK=$(sha1sum frontend/package-lock.json | cut -c1-12)
+if [ ! -d frontend/node_modules ] || [ "$(cat frontend/node_modules/.lock 2>/dev/null)" != "$LOCK" ]; then
+  (cd frontend && npm ci --no-audit --no-fund) && echo "$LOCK" > frontend/node_modules/.lock
+fi
+(cd frontend && npm run build)
 
 # services
 echo "== services and https"
