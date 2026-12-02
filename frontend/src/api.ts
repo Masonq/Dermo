@@ -17,6 +17,7 @@ export type Card = {
   col?: string
   xn?: number
   fit?: boolean
+  sq?: boolean
   sz: [string, number][]
   active?: boolean
   sale?: boolean

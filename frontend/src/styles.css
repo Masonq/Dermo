@@ -693,7 +693,7 @@ img.broken { visibility: hidden; }
 
 /* product photos on white (sneaker shops): whole photo, white canvas, no crop */
 .card .ph.contain, .card .ph.contain.ok { background: #f6f6f6; }
-.card .ph.contain img { object-fit: contain; padding: 8%; }
+.card .ph.contain img { object-fit: contain; padding: 5%; }
 .g-main.contain, .g-main.contain .g-slide.ok, .g-main.contain .g-slide { background: #f6f6f6; }
 .g-main.contain .g-slide img { object-fit: contain; padding: 6%; }
 .g-thumbs.contain button { background: #f6f6f6; }

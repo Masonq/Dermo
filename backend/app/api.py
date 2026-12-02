@@ -74,6 +74,9 @@ def _img(u: str) -> str:
     return (u or "").replace("/thumbs_350/", "/thumbs_800/").replace("_350_350px", "_800_800px")
 
 
+FIT_CATS = {"patike", "cizme", "sandale", "cipele", "torbe", "aksesoari"}
+
+
 def _card(p: Product, st: Store, mine: list[str]) -> dict:
     now = datetime.utcnow()
     low_mine = bool(mine) and any(f" {t} " in (p.low_tokens or "") for t in mine)
@@ -87,7 +90,9 @@ def _card(p: Product, st: Store, mine: list[str]) -> dict:
         "d": p.discount,
         "i": _img(p.image),
         "i2": _img(p.image2),
-        "fit": st.slug in CONTAIN,
+        # square shop photos: products alone (shoes, bags) are shown whole, clothes on a model fill the card
+        "fit": st.slug in CONTAIN and p.category in FIT_CATS,
+        "sq": st.slug in CONTAIN,
         "h": p.honest,
         "c": p.category,
         "g": p.gender,
