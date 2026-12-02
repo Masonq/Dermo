@@ -38,6 +38,11 @@ HALF_LIFE_DAYS = 10
 HISTORY_DAYS = 45
 
 
+def title_key(brand: str, title: str) -> tuple:
+    """one model in different colours has the same name — treat it as one thing"""
+    return ((brand or "").strip().lower(), (title or "").strip().lower())
+
+
 def _decay(at: datetime, now: datetime) -> float:
     return 0.5 ** (max(0.0, (now - at).total_seconds()) / 86400 / HALF_LIFE_DAYS)
 
@@ -45,23 +50,27 @@ def _decay(at: datetime, now: datetime) -> float:
 def taste(s, visitor: str) -> dict:
     """Taste profile of one visitor from their own events."""
     t = {"b": defaultdict(float), "c": defaultdict(float), "col": defaultdict(float), "st": defaultdict(float),
-         "tr": defaultdict(float), "seen": defaultdict(int), "touched": set(), "bad": set(), "price": None, "pos": 0.0}
+         "tr": defaultdict(float), "seen": defaultdict(int), "touched": set(), "bad": set(), "price": None, "pos": 0.0,
+         "swiped": set(), "swiped_titles": set()}
     if not visitor:
         return t
     now = datetime.utcnow()
     rows = s.execute(
         select(Event.kind, Event.at, Event.product_id, Product.brand, Product.category, Product.color,
-               Product.store_id, Product.trends, Product.price)
+               Product.store_id, Product.trends, Product.price, Product.title)
         .join(Product, Product.id == Event.product_id)
         .where(Event.visitor == visitor, Event.at > now - timedelta(days=HISTORY_DAYS))
         .order_by(Event.at.desc())
         .limit(4000)
     ).all()
     lp_sum = lp_w = 0.0
-    for kind, at, pid, brand, cat, color, store_id, trends, price in rows:
+    for kind, at, pid, brand, cat, color, store_id, trends, price, title in rows:
         w = WEIGHT.get(kind)
         if w is None:
             continue
+        if kind in ("like", "skip", "fav"):
+            t["swiped"].add(pid)
+            t["swiped_titles"].add(title_key(brand, title))
         if kind == "seen":
             t["seen"][pid] += 1
         else:
@@ -139,10 +148,12 @@ def score(p: Product, t: dict, pop: dict, now: datetime, rnd: random.Random) -> 
     return sc
 
 
-def rank(items: list[Product], t: dict, pop: dict, per: int, seed: str) -> list[Product]:
+def rank(items: list[Product], t: dict, pop: dict, per: int, seed: str, swipe: bool = False) -> list[Product]:
     now = datetime.utcnow()
     rnd = random.Random(seed)
     pool = [p for p in items if p.id not in t["bad"]]
+    if swipe:  # never show a card (or another colour of it) the person already decided on
+        pool = [p for p in pool if p.id not in t["swiped"] and title_key(p.brand, p.title) not in t["swiped_titles"]]
     scored = sorted(pool, key=lambda p: -score(p, t, pop, now, rnd))
     # discovery: every 6th slot goes to a strong deal the person hasn't shown interest in yet
     discover = [p for p in sorted(pool, key=lambda p: -((p.discount or 0) + 30 * pop.get(p.id, 0)))
@@ -150,13 +161,18 @@ def rank(items: list[Product], t: dict, pop: dict, per: int, seed: str) -> list[
     rnd.shuffle(discover)
     out, used, per_bc, per_c_run = [], set(), defaultdict(int), []
 
+    titles: set = set()
+
     def ok(p):
-        # variety: same brand + category at most twice per page, never 4 of one category in a row
+        # variety: one card per model, same brand + category at most twice per page, never 4 of one category in a row
+        if title_key(p.brand, p.title) in titles:
+            return False
         if per_bc[(p.brand.lower(), p.category)] >= 2:
             return False
         return not (len(per_c_run) >= 3 and all(c == p.category for c in per_c_run[-3:]))
 
     def take(p):
+        titles.add(title_key(p.brand, p.title))
         out.append(p)
         used.add(p.id)
         per_bc[(p.brand.lower(), p.category)] += 1
@@ -174,9 +190,9 @@ def rank(items: list[Product], t: dict, pop: dict, per: int, seed: str) -> list[
         if p.id in used or not ok(p):
             continue
         take(p)
-    for p in scored:  # fill up if the variety rules were too strict
+    for p in scored:  # fill up if the variety rules were too strict (still one card per model)
         if len(out) >= per:
             break
-        if p.id not in used:
+        if p.id not in used and title_key(p.brand, p.title) not in titles:
             take(p)
     return out

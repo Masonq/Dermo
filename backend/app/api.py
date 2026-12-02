@@ -103,7 +103,7 @@ def _card(p: Product, st: Store, mine: list[str]) -> dict:
 def meta():
     with session() as s:
         stores = _stores(s)
-        counts = dict(s.execute(select(Product.store_id, func.count()).where(Product.active, Product.on_sale, Product.dup.is_not(True), Product.category != "")
+        counts = dict(s.execute(select(Product.store_id, func.count()).where(Product.active, Product.on_sale, Product.dup.is_not(True), Product.category != "", Product.category != "nemoda")
                                 .group_by(Product.store_id)).all())
         total = s.scalar(select(func.count()).select_from(Product).where(Product.active)) or 0
         sale = sum(counts.values())
@@ -127,7 +127,7 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
            letter="", shoe="", waist="", shelf="", trend="", hit=0):
     stores = _stores(s)
     by_slug = {x.slug: x.id for x in stores.values()}
-    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.hidden.is_not(True), Product.category != ""]
+    w = [Product.active, Product.on_sale, Product.dup.is_not(True), Product.hidden.is_not(True), Product.category != "", Product.category != "nemoda"]
     if trend:
         w.append(Product.trends.like(f"% {trend} %"))
     if hit:
@@ -434,7 +434,11 @@ def foryou(request: Request, body: dict = Body(...)):
         pool = s.scalars(select(Product).where(*w).order_by(Product.discount.desc(), Product.id.desc()).limit(2500)).all()
         t = personal.taste(s, visitor)
         pop = personal.popularity(s)
-        out = personal.rank(pool, t, pop, per, seed=f"{visitor}:{date.today()}:{len(ex)}")
+        swipe = bool(body.get("swipe"))
+        if swipe and ex:  # other colours of cards already in the deck
+            have = {personal.title_key(b, ti) for b, ti in s.execute(select(Product.brand, Product.title).where(Product.id.in_(ex[-60:])))}
+            pool = [p for p in pool if personal.title_key(p.brand, p.title) not in have]
+        out = personal.rank(pool, t, pop, per, seed=f"{visitor}:{date.today()}:{len(ex)}", swipe=swipe)
         return {"items": [_card(p, stores[p.store_id], mine) for p in out], "total": -1}
 
 

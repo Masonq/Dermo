@@ -62,24 +62,37 @@ CATEGORIES: list[tuple[str, str, str]] = [
     ("cizme", "Čizme", r"cizm|gleznjac|boot|cokul"),
     ("sandale", "Sandale i papuče", r"sandal|papuc|japank|natikac|slide|mule|klomp"),
     ("cipele", "Cipele", r"cipel|mokasin|baletank|balerin|loafer|stikl|salonk|espadril|obuca|shoes?\b|derby|oksford"),
-    ("jakne", "Jakne i kaputi", r"jakn|kaput|krzno|mantil|parka|pufer|puffer|prsluk|vetrovk|bunda|trenc|outerwear|anorak"),
-    ("farmerke", "Farmerke", r"farmerk|dzins|jeans|denim pantal"),
-    ("trenerke", "Trenerke i sport", r"trenerk|helank|tajic|legging|jogger|dzoger|sportsk\w* (gornj|donj)|active"),
-    ("haljine", "Haljine", r"haljin|dress|kombinezon"),
+    ("jakne", "Jakne i kaputi", r"jakn|kaput|krzno|mantil|parka|pufer|puffer|prsluk|vetrovk|bunda|trenc|outerwear|anorak|\bcoats?\b|jacket|poncho|pelerin|shacket"),
+    ("farmerke", "Farmerke", r"farmerk|dzins|jeans|denim pantal|teksas"),
+    ("trenerke", "Trenerke i sport", r"trenerk|helank|tajic|legging|jogger|dzoger|sportsk\w* (gornj|donj)|active|trenirk|za trening|biciklist"),
+    ("haljine", "Haljine", r"haljin|dress|kombinezon|halijn"),
     ("suknje", "Suknje", r"suknj|skirt|skort"),
-    ("sortsevi", "Šortsevi", r"sorts|bermud|shorts?\b"),
-    ("pantalone", "Pantalone", r"pantalon|trousers|chino|kargo|cargo"),
-    ("duksevi", "Duksevi", r"duks|hoodie|sweatshirt|dukseric"),
-    ("dzemperi", "Džemperi", r"dzemper|kardigan|pulover|rolk|pletenin|knit|sweater|vuna|kasmir"),
-    ("kosulje", "Košulje i bluze", r"kosulj|bluz|shirt\b|shirts-blouses|tunik"),
-    ("donji_ves", "Donji veš i pidžame", r"donji ves|spavacic|kucni ogrtac|bademantil|carap|bokser|gacic|grudnjak|pidzam|homewear|underwear|socks|carape"),
-    ("sakoi", "Sakoi i odela", r"\bsako|blejzer|blazer|\bodel[oa]\b|\bodela\b|\bsuits?\b"),
-    ("majice", "Majice i topovi", r"majic|longsleeve|korset|t-shirt|top\b|topovi|bodi\b|body\b|polo|potkosulj|tees?\b"),
+    ("sortsevi", "Šortsevi", r"sorts|bermud|shorts?\b|\bsorc"),
+    ("pantalone", "Pantalone", r"pantalon|trousers|chino|kargo|cargo|hlac|kulot"),
+    ("duksevi", "Duksevi", r"duks|hoodie|sweatshirt|dukseric|snuddie|snoodie"),
+    ("dzemperi", "Džemperi", r"dzemper|kardigan|pulover|rolk|pletenin|knit|sweater|vuna|kasmir|turtleneck|dolcevit"),
+    ("kosulje", "Košulje i bluze", r"kosulj|bluz|shirt\b|shirts-blouses|tunik|blouse"),
+    ("donji_ves", "Donji veš i pidžame", r"donji ves|spavacic|kucni ogrtac|bademantil|carap|bokser|gacic|grudnjak|pidzam|homewear|underwear|socks|carape|brushalter|\bbrus\b|\bbrass\b|bralette|grudnja|\btang[ei]\b|brazilk|brazilsk|hipster|hulahop|tights|\bstring\b|podvezic|nazuvic|stopalic|pyjama|pyzam|korzet|corset|brassiere|ogrtac|\bkimono"),
+    ("sakoi", "Sakoi i odela", r"\bsako|blejzer|blazer|\bodel[oa]\b|\bodela\b|\bsuits?\b|zaket"),
+    ("majice", "Majice i topovi", r"majic|longsleeve|korset|t-shirt|top\b|topovi|bodi\b|body\b|polo|potkosulj|tees?\b|long.?sleeve|bodij"),
     ("kupaci", "Kupaći", r"kupac|bikini|swim"),
     ("torbe", "Torbe i rančevi", r"torb|ranac|ranc|novcanik|bag\b|bags|backpack|ruksak"),
-    ("aksesoari", "Aksesoari", r"kais|kapa\b|kape|sal\b|salovi|rukavic|naocar|nakit|ogrlic|ogrilic|bandan|mindjus|narukvic|kacket|sesir|accessor|aksesoar|modni dodaci|marama"),
+    ("aksesoari", "Aksesoari", r"kais|kapa\b|kape|sal\b|salovi|rukavic|naocar|nakit|ogrlic|ogrilic|bandan|mindjus|narukvic|kacket|sesir|accessor|aksesoar|modni dodaci|marama|scarf|beanie|\bcaps?\b|\bhats?\b|belt\b|gloves|skijask|goggles|leptir.?masn|kravat|privez|\bprsten|sat\b|satovi|watch|beretk|grejac|grijac|balaklav|snood|rajf|traka za kosu|gumica za kosu|privesak|pojas\b|remen|\bbros|wallet|card holder|mittens|muffler|kapuljac|kaszket|maramic|neseser|kozmeticka|dodaci"),
 ]
 CATEGORY_LABELS = {k: lbl for k, lbl, _ in CATEGORIES}
+
+# not clothes at all: perfume, stationery, furniture, home, cosmetics, toys — kept out of the feed
+NOT_FASHION = "nemoda"
+_NOT_FASHION_RE = re.compile(
+    r"\bed[pt]\b|parfem|parfum|eau de|\d+ ?ml\b|fl\.? ?oz|mirisn|\bsvec[ae]\b|svecnjak|sveska|olovk|planer|rokovnik|"
+    r"nalepnic|pecat|blok za|samolepljiv|\bstolic|hoklic|komod|\bcebe\b|jastu[kc]|posteljin|peskir|prekrivac|\bsolj|tanjir|"
+    r"\bcas[ae]\b|\bvaz[ae]\b|ukras|krojack|kozmetik|krema za|losion|sampon|lak za nokt|ruz za usn|igrack|tepih|zaves|"
+    r"\blamp[ae]\b|ram za sliku|knjig|kalendar|poklon kartic|gift card|difuzer|osvezivac|sapun|gel za tus|dezodoran|maskar|"
+    r"puder|sminka|ogledal|organizator|\bvesalic|\bkorp[ae]\b|\bstalak|candle|notebook|\bpen\b|perfume|fragrance|"
+    r"magnet|spajalic|flomaster|registrator|lepljiv\w* belesk|\btabl[ae]\b|\bpanel\b|\bpolic[ae]\b|\bsto\b|stocic|\bdesk\b|"
+    r"stolnjak|jorgan|snezna kugla|hajlajter|rumenil|karmin|sjenil|senka za oci|shadow stick|gel za obrv|\bsashet|posudic|"
+    r"vatic|bradavic|maska za (telefon|iphone)|phone case|cetka za kosu"
+)
 SHOE_CATS = {"patike", "cizme", "sandale", "cipele"}
 NO_SIZE_CATS = {"torbe"}
 _CAT_RE = [(k, re.compile(rx)) for k, _, rx in CATEGORIES]
@@ -87,6 +100,8 @@ _CAT_RE = [(k, re.compile(rx)) for k, _, rx in CATEGORIES]
 
 def category_of(title: str, path: str = "") -> str:
     """title decides first (it is about the item itself), the shop's category path is the fallback."""
+    if _NOT_FASHION_RE.search(fold(title)):
+        return NOT_FASHION
     for text in (fold(title), fold(path)):
         for key, rx in _CAT_RE:
             if rx.search(text):

@@ -59,6 +59,8 @@ if ! (cd backend && INIT_TRIES=6 ../.venv/bin/python -c "$INIT"); then
   fi
   (cd backend && ../.venv/bin/python -c "$INIT")
 fi
+# items without a category: re-check against the current rules (perfume, home etc. leave the feed)
+(cd backend && timeout 120 ../.venv/bin/python -m app.recat) || echo "   recat skipped"
 
 # frontend (hashed file names + html never cached = no manual cache clearing after deploys)
 echo "== site build: installing packages and building (1-4 min, no output while it works)"
