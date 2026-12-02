@@ -159,7 +159,16 @@ export default function Outfit() {
           setDir(1)
           const idx = reset ? 0 : histRef.current.length
           setFresh(idx)
-          setTimeout(() => setFresh((f) => (f === idx ? -1 : f)), 1600)
+          // after the look has assembled, settle without starting another animation
+          setTimeout(
+            () =>
+              setFresh((f) => {
+                if (f !== idx) return f
+                setDir(0)
+                return -1
+              }),
+            1600,
+          )
           if (reset) {
             setHist([r])
             setHi(0)
