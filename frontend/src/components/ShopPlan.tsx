@@ -282,74 +282,99 @@ function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   return 2 * R * Math.asin(Math.sqrt(x));
 }
 
-// pins on the little city map (percent of the map box)
-const PINS = [
-  [22, 42], [68, 36], [46, 62], [82, 66], [30, 84], [60, 88], [12, 64], [90, 44],
-];
+const SPOTS = ["UŠĆE", "DELTA CITY", "GALERIJA", "KNEZ MIHAILOVA", "ADA MALL", "BIG FASHION", "PROMENADA", "BW"];
 
-/** Loading: your things fly out and land as pins on a city map while a radar sweeps it. */
+/** Loading: a deck of your saved things is dealt card by card into shopping bags of the shops,
+ *  under a runway-style ticker of the places we're checking. */
 function Loader({ items }: { items: Card[] }) {
   const meta = useMeta();
-  const chains = useMemo(
-    () => [...new Set(items.map((c) => meta?.stores.find((s) => s.slug === c.s)?.name ?? c.s))],
-    [items, meta],
-  );
-  const pics = items.filter((c) => c.i).slice(0, PINS.length);
+  const shops = useMemo(() => {
+    const m = new Map<string, { name: string; color: string; n: number }>();
+    for (const c of items) {
+      const st = meta?.stores.find((s) => s.slug === c.s);
+      const cur = m.get(c.s) ?? { name: st?.name ?? c.s, color: st?.color ?? "#2a2a31", n: 0 };
+      cur.n += 1;
+      m.set(c.s, cur);
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 3);
+  }, [items, meta]);
+  const pics = useMemo(() => items.filter((c) => c.i), [items]);
   const [k, setK] = useState(0);
   const [done, setDone] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setK((v) => v + 1), 900);
+    const t = setInterval(() => setK((v) => v + 1), 620);
     // the counter eases towards the total but never claims to be finished before the shops answer
-    const u = setInterval(() => setDone((v) => Math.min(items.length - 1, v + Math.max(1, Math.round((items.length - v) / 6)))), 260);
+    const u = setInterval(() => setDone((v) => Math.min(items.length - 1, v + Math.max(1, Math.round((items.length - v) / 7)))), 300);
     return () => {
       clearInterval(t);
       clearInterval(u);
     };
   }, [items.length]);
-  const cycle = Math.max(2.4, pics.length * 0.42 + 1.2);
+  const nb = Math.max(1, shops.length);
+  const bag = k % nb;
+  // each bag fills in step with the counter, in proportion to how many of your things that shop has
+  const all = shops.reduce((a, s) => a + s.n, 0) || 1;
+  const counts = shops.map((s) => Math.min(s.n, Math.round((done * s.n) / all)));
+  const card = (n: number) => pics[n % Math.max(1, pics.length)];
+  const flying = card(k);
+  const ticker = [...SPOTS, ...SPOTS];
   return (
     <div className="sp">
-      <div className="sp-load">
-        <div className="sp-map">
-          <svg className="sp-streets" viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M-10 70 C 80 60, 140 110, 220 96 S 360 40, 410 60" />
-            <path d="M-10 170 C 90 150, 170 190, 260 168 S 380 150, 410 176" />
-            <path d="M90 -10 C 100 60, 70 140, 110 250" />
-            <path d="M250 -10 C 236 70, 290 150, 262 250" />
-            <path className="thin" d="M-10 120 L 410 130" />
-            <path className="thin" d="M170 -10 L 180 250" />
-            <path className="thin" d="M330 -10 L 318 250" />
-            <path className="river" d="M-10 210 C 120 190, 200 230, 300 205 S 390 190, 410 200" />
-          </svg>
-          <div className="sp-radar" />
-          {pics.map((c, i) => (
-            <span
-              key={c.id}
-              className="sp-drop"
-              style={{
-                left: `${PINS[i][0]}%`,
-                top: `${PINS[i][1]}%`,
-                ["--d" as string]: `${i * 0.42}s`,
-                ["--c" as string]: `${cycle}s`,
-                ["--fx" as string]: `${(50 - PINS[i][0]) * 3.2}px`,
-              }}
-            >
-              <img src={c.i} alt="" />
-              <i className="sp-pinmark" />
-            </span>
-          ))}
-          <div className="sp-me" />
-        </div>
-        <div className="sp-load-txt">
-          <b>
-            Pitamo <span key={k}>{chains[k % Math.max(1, chains.length)] ?? "radnje"}</span>…
-          </b>
-          <small>
-            {done} od {items.length} stvari · tražimo tvoju veličinu po gradu
-          </small>
-          <div className="sp-bar">
-            <i style={{ width: `${Math.round(((done + 1) / (items.length + 1)) * 100)}%` }} />
+      <div className="spl">
+        <div className="spl-run" aria-hidden="true">
+          <div>
+            {ticker.map((s, i) => (
+              <span key={i} className={i % 2 ? "o" : ""}>
+                {s}
+                <i>✦</i>
+              </span>
+            ))}
           </div>
+        </div>
+
+        <div className="spl-stage">
+          <div className="spl-deck">
+            {[3, 2, 1].map((d) => {
+              const c = card(k + d);
+              return c ? (
+                <span key={k + d} className="spl-card" style={{ ["--d" as string]: d }}>
+                  <img src={c.i} alt="" />
+                </span>
+              ) : null;
+            })}
+          </div>
+          {flying && (
+            <span
+              key={"f" + k}
+              className="spl-card fly"
+              style={{ ["--tx" as string]: `${(bag - (nb - 1) / 2) * 112}px`, ["--rot" as string]: `${(bag - (nb - 1) / 2) * 14}deg` }}
+            >
+              <img src={flying.i} alt="" />
+            </span>
+          )}
+          <div className="spl-bags">
+            {shops.map((s, i) => (
+              <div key={s.name} className={"spl-bag" + (i === bag ? " gulp" : "")} style={{ ["--c" as string]: s.color }} data-k={i === bag ? k : undefined}>
+                <i className="h" />
+                <b>{s.name}</b>
+                <em>{counts[i]}</em>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="spl-foot">
+          <div className="spl-num">
+            <b key={done}>{done}</b>
+            <span>/{items.length}</span>
+          </div>
+          <div className="spl-txt">
+            <b>Pakujemo po radnjama</b>
+            <small>tražimo tvoju veličinu u svakoj prodavnici</small>
+          </div>
+        </div>
+        <div className="spl-bar">
+          <i style={{ width: `${Math.round(((done + 1) / (items.length + 1)) * 100)}%` }} />
         </div>
       </div>
     </div>
