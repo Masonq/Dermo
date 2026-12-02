@@ -34,6 +34,7 @@ import { useSwipeDown } from "./components/useSwipeDown";
 import Outfit from "./pages/Outfit";
 import Product from "./pages/Product";
 import Swipe from "./pages/Swipe";
+import Tour from "./components/Tour";
 import { profileLabel, useFavs, useProfile } from "./state";
 import { visitOncePerDay } from "./track";
 
@@ -129,10 +130,10 @@ export default function App() {
             <NavLink to="/" end>
               Ponude
             </NavLink>
-            <NavLink to="/swipe">Swipe</NavLink>
-            <NavLink to="/autfit">Složi autfit</NavLink>
+            <NavLink to="/swipe" data-tour="swipe">Swipe</NavLink>
+            <NavLink to="/autfit" data-tour="autfit">Složi autfit</NavLink>
             <NavLink to="/poslednje">Poslednje veličine</NavLink>
-            <NavLink to="/omiljeno">
+            <NavLink to="/omiljeno" data-tour="fav">
               Omiljeno
               {favs.length > 0 && <span className="count">{favs.length}</span>}
             </NavLink>
@@ -140,6 +141,7 @@ export default function App() {
           {profile && (
             <button
               className="me"
+              data-tour="me"
               title="Moje veličine"
               onClick={() => setSizes(true)}
             >
@@ -188,15 +190,15 @@ export default function App() {
           <IconFlame size={23} stroke={1.8} />
           <span>Ponude</span>
         </NavLink>
-        <NavLink to="/swipe">
+        <NavLink to="/swipe" data-tour="swipe">
           <IconCards size={23} stroke={1.8} />
           <span>Swipe</span>
         </NavLink>
-        <NavLink to="/autfit">
+        <NavLink to="/autfit" data-tour="autfit">
           <IconHanger size={23} stroke={1.8} />
           <span>Autfit</span>
         </NavLink>
-        <NavLink to="/omiljeno">
+        <NavLink to="/omiljeno" data-tour="fav">
           <span className="tab-ic">
             <IconHeart size={23} stroke={1.8} />
             {favs.length > 0 && (
@@ -207,12 +209,14 @@ export default function App() {
         </NavLink>
         <button
           className={sizes || loc.pathname === "/profil" ? "active" : ""}
+          data-tour="me"
           onClick={() => setSizes(true)}
         >
           <IconUserCircle size={23} stroke={1.8} />
           <span>Veličine</span>
         </button>
       </nav>
+      <Tour />
       {sizes &&
         createPortal(
           <SizesSheet onClose={() => setSizes(false)} />,

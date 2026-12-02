@@ -387,7 +387,7 @@ export default function Feed({ shelf }: { shelf: string }) {
         )}
 
         {!shelf && (
-          <div className="modes slide" style={{ ["--i" as string]: mode === "you" ? 0 : mode === "all" ? 1 : 2 }}>
+          <div data-tour="modes" className="modes slide" style={{ ["--i" as string]: mode === "you" ? 0 : mode === "all" ? 1 : 2 }}>
             <button
               className={mode === "you" ? "on" : ""}
               onClick={() => setMode("you")}

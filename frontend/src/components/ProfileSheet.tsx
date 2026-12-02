@@ -1,4 +1,5 @@
-import { IconCheck, IconChevronRight, IconHeartFilled, IconRefresh, IconTrendingDown, IconCards } from '@tabler/icons-react'
+import { IconCheck, IconChevronRight, IconHeartFilled, IconRefresh, IconTrendingDown, IconCards, IconHelpCircle } from '@tabler/icons-react'
+import { startTour } from './Tour'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
@@ -150,6 +151,11 @@ export default function ProfileSheet({ onDone }: { onDone?: () => void }) {
       <button className={'pf-reset' + (reset ? ' sure' : '')} onClick={restart}>
         <IconRefresh size={18} />
         <span>{reset ? 'Sigurno? Dodirni još jednom' : 'Počni preporuke ispočetka'}</span>
+        <IconChevronRight size={18} />
+      </button>
+      <button className="pf-reset pf-help" onClick={() => { onDone?.(); startTour() }}>
+        <IconHelpCircle size={18} />
+        <span>Kako radi Ulov</span>
         <IconChevronRight size={18} />
       </button>
 
