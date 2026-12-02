@@ -394,17 +394,28 @@ function History({ it }: { it: Item }) {
 }
 
 function ProductSkeleton() {
+  // same frame as the real page: bar, photo, brand, title, price, sizes, button
   return (
     <div className="pdp">
+      <div className="pdp-bar">
+        <span className="sk-dot" />
+        <div className="grow" />
+        <span className="sk-dot" />
+      </div>
       <div className="pdp-grid">
         <div className="gallery">
           <div className="g-main sk" />
         </div>
-        <div className="info">
+        <div className="info sk-info">
           <div className="line w40" />
           <div className="line w80 tall" />
-          <div className="line w60 tall" />
-          <div className="line w80" />
+          <div className="line w40 xl" />
+          <div className="sk-chips">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <span key={i} className="line" />
+            ))}
+          </div>
+          <div className="line btn" />
         </div>
       </div>
     </div>

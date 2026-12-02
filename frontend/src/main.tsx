@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './styles.css'
+import { startSkeletonWave } from './skwave'
 
 // a shop image that fails to load is hidden instead of showing a broken icon
 window.addEventListener(
@@ -14,6 +15,8 @@ window.addEventListener(
   },
   true,
 )
+
+startSkeletonWave()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
