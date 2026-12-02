@@ -188,6 +188,7 @@ def _where(s, g="", cat="", store="", brand="", color="", pmin=0, pmax=0, disc=0
 
 @app.get("/api/feed")
 def feed(
+    request: Request,
     g: str = "",
     cat: str = "",
     store: str = "",
@@ -205,12 +206,18 @@ def feed(
     q: str = "",
     trend: str = "",
     hit: int = 0,
+    v: str = "",
     page: int = Query(1, ge=1, le=200),
     per: int = Query(24, ge=6, le=60),
 ):
     with session() as s:
         w, mine, stores = _where(s, g, cat, store, brand, color, pmin, pmax, disc, honest, q, letter, shoe, waist, shelf,
                                  trend, hit)
+        from . import personal
+
+        nope = personal.rejected(s, (v or (request.cookies.get("uv") if request else "") or "")[:24])
+        if nope:
+            w.append(Product.id.not_in(nope))  # swiped left = not interested, anywhere
         order = {
             "top": [Product.q.desc().nullslast(), Product.discount.desc(), Product.id.desc()],
             "disc": [Product.discount.desc(), Product.id.desc()],
@@ -415,7 +422,7 @@ def pulse(g: str = "", letter: str = "", shoe: str = "", waist: str = ""):
 @app.post("/api/ev")
 def event(body: dict = Body(...)):
     kind = str(body.get("k", ""))[:10]
-    if kind not in ("visit", "view", "dwell", "fav", "unfav", "click", "like", "skip", "share"):
+    if kind not in ("visit", "view", "dwell", "fav", "unfav", "click", "like", "skip", "unskip", "share"):
         return {"ok": False}
     pid = body.get("id")
     with session() as s:
@@ -638,6 +645,11 @@ def look(body: dict = Body(...)):
         outer_p = styling.SEASONS[season]["outer"]
         # pieces from the looks just shown step back, so every next look feels new
         recent = {int(x) for x in (body.get("recent") or [])[:60] if str(x).isdigit()}
+        from . import personal
+
+        nope = personal.rejected(s, str(body.get("v") or "")[:24])
+        if nope:
+            pools = {sl: [(p, f) for p, f in pool if p.id not in nope] for sl, pool in pools.items()}
         if recent:
             pools = {sl: [(p, f * (0.15 if p.id in recent else 1)) for p, f in pool] for sl, pool in pools.items()}
 

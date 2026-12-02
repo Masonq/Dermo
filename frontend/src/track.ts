@@ -31,7 +31,7 @@ export const visitor: string = (() => {
   return v
 })()
 
-export function ev(k: 'visit' | 'view' | 'dwell' | 'fav' | 'unfav' | 'click' | 'like' | 'skip' | 'share', id?: number) {
+export function ev(k: 'visit' | 'view' | 'dwell' | 'fav' | 'unfav' | 'click' | 'like' | 'skip' | 'unskip' | 'share', id?: number) {
   try {
     const body = JSON.stringify({ k, id, v: visitor })
     if (navigator.sendBeacon) navigator.sendBeacon('/api/ev', new Blob([body], { type: 'application/json' }))
@@ -145,3 +145,16 @@ export function undoSwiped(id: number) {
   swiped = swiped.filter((x) => x !== id)
   save(KEY_S, swiped)
 }
+
+// ---------- swiped left = not interested: never shown again in the feed ----------
+const KEY_N = 'ulov.nope'
+let nope: number[] = ls<number[]>(KEY_N, [])
+export function markNope(id: number) {
+  nope = [id, ...nope.filter((x) => x !== id)].slice(0, 1500)
+  save(KEY_N, nope)
+}
+export function unNope(id: number) {
+  nope = nope.filter((x) => x !== id)
+  save(KEY_N, nope)
+}
+export const nopeSet = () => new Set(nope)

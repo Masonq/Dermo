@@ -6,7 +6,7 @@ import { api, focus, rsdShort, type Look, type LookItem, type StyleCard } from '
 import { StoreTag } from '../components/ProductCard'
 import { useSwipeDown } from '../components/useSwipeDown'
 import { toggleFav, useFavs, useProfile } from '../state'
-import { ev } from '../track'
+import { ev, visitor } from '../track'
 
 const BUDGETS = [5000, 8000, 12000, 20000]
 // one piece every STEP ms: drop (0–500), scan (450–1070), match badge, then the next piece
@@ -143,7 +143,7 @@ export default function Outfit() {
   }, [style, budget, season])
 
   const body = useCallback(
-    (extra: object) => ({ g, letter: profile?.letter, shoe: profile?.shoe, waist: profile?.waist, style, budget, season, ...extra }),
+    (extra: object) => ({ v: visitor, g, letter: profile?.letter, shoe: profile?.shoe, waist: profile?.waist, style, budget, season, ...extra }),
     [g, profile, style, budget, season],
   )
 

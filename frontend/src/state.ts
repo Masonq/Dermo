@@ -61,3 +61,6 @@ export function sizeParams(p: Profile | null): URLSearchParams {
 export function profileLabel(p: Profile): string {
   return [p.letter, p.shoe && `${p.shoe}`, p.waist && `W${p.waist}`].filter(Boolean).join(' · ')
 }
+
+/** saved items: they live in Omiljeno, the feed does not need to show them again */
+export const favIds = () => new Set(favs.map((f) => f.id))

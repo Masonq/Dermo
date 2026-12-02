@@ -5,7 +5,7 @@ import { api, focus, rsdShort, type Card } from '../api'
 import { StoreTag } from '../components/ProductCard'
 import { setLastOpened } from '../nav'
 import { toggleFav, useProfile } from '../state'
-import { ev, getSwiped, learn, markSwiped, undoSwiped, visitor } from '../track'
+import { ev, getSwiped, learn, markNope, markSwiped, unNope, undoSwiped, visitor } from '../track'
 
 type Gone = { c: Card; like: boolean }
 
@@ -109,6 +109,7 @@ export default function Swipe() {
         markSwiped(top.id)
         learn(top, like)
         ev(like ? 'like' : 'skip', top.id)
+        if (!like) markNope(top.id) // gone from the feed too
         if (like) toggleFav(top.id, top.p, true)
         setHistory((h) => [{ c: top, like }, ...h].slice(0, 30))
         setCount((c) => ({ like: c.like + (like ? 1 : 0), all: c.all + 1 }))
@@ -136,6 +137,10 @@ export default function Swipe() {
     const last = history[0]
     if (!last || g.current.busy) return
     undoSwiped(last.c.id)
+    if (!last.like) {
+      unNope(last.c.id)
+      ev('unskip', last.c.id)
+    }
     learn(last.c, !last.like)
     if (last.like) toggleFav(last.c.id, last.c.p, false)
     setHistory((h) => h.slice(1))

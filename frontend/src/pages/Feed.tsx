@@ -29,8 +29,8 @@ import FilterSheet from "../components/FilterSheet";
 import Masonry, { useCols } from "../components/Masonry";
 import { CardSkeleton } from "../components/ProductCard";
 import Stories from "../components/Stories";
-import { setProfile, sizeParams, useProfile } from "../state";
-import { resetSeen, visitor } from "../track";
+import { favIds, setProfile, sizeParams, useProfile } from "../state";
+import { nopeSet, resetSeen, visitor } from "../track";
 
 export const FILTER_KEYS = [
   "cat",
@@ -150,7 +150,7 @@ export default function Feed({ shelf }: { shelf: string }) {
       if (mode === "you") {
         const body: Record<string, unknown> = {
           v: visitor,
-          ex: have.map((c) => c.id).slice(-580),
+          ex: [...have.map((c) => c.id), ...favIds()].slice(-580),
           per: 24,
         };
         base.forEach((val, k) => {
@@ -178,7 +178,8 @@ export default function Feed({ shelf }: { shelf: string }) {
     load(1, [])
       .then((r) => {
         if (id !== req.current) return;
-        setItems(r.items);
+        const saved = favIds();
+        setItems(r.items.filter((c) => !saved.has(c.id)));
         setTotal(r.total);
         setDone(
           r.total >= 0 ? r.items.length >= r.total : r.items.length === 0,
@@ -211,18 +212,18 @@ export default function Feed({ shelf }: { shelf: string }) {
     l.set("per", "12");
     api
       .feed(l)
-      .then((r) => setLastShelf(r.items))
+      .then((r) => setLastShelf(r.items.filter((c) => !nopeSet().has(c.id) && !favIds().has(c.id))))
       .catch(() => {});
     const h = new URLSearchParams(sizeKey);
     h.set("hit", "1");
     h.set("per", "12");
     api
       .feed(h)
-      .then((r) => setHits(r.items))
+      .then((r) => setHits(r.items.filter((c) => !nopeSet().has(c.id) && !favIds().has(c.id))))
       .catch(() => {});
     api
       .trending(new URLSearchParams(sizeKey))
-      .then(setTrending)
+      .then((t) => setTrending(t.filter((c) => !nopeSet().has(c.id) && !favIds().has(c.id))))
       .catch(() => {});
   }, [plain, sizeKey]);
 
@@ -236,7 +237,8 @@ export default function Feed({ shelf }: { shelf: string }) {
         if (id !== req.current) return;
         setItems((x) => {
           const seen = new Set(x.map((c) => c.id));
-          const fresh = r.items.filter((c) => !seen.has(c.id));
+          const saved = favIds();
+          const fresh = r.items.filter((c) => !seen.has(c.id) && !saved.has(c.id));
           const all = [...x, ...fresh];
           setDone(
             fresh.length === 0 || (r.total >= 0 && all.length >= r.total),
@@ -320,9 +322,12 @@ export default function Feed({ shelf }: { shelf: string }) {
     return b;
   }, [plain, pulse, lastShelf, trends, hits, trending, items, base]);
 
+  // swiped left in Swipe = not interested: gone from here too (also from pages cached a moment ago)
+  const nope = nopeSet();
+  const shown = nope.size ? items.filter((c) => !nope.has(c.id)) : items;
   const segments: Card[][] = [];
-  for (let i = 0; i < items.length; i += SEG)
-    segments.push(items.slice(i, i + SEG));
+  for (let i = 0; i < shown.length; i += SEG)
+    segments.push(shown.slice(i, i + SEG));
 
   return (
     <div className="feed">

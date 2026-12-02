@@ -32,6 +32,7 @@ WEIGHT = {
     "click": 4.0,  # went to the shop — the strongest signal
     "skip": -1.2,  # swipe left
     "unfav": -1.5,
+    "unskip": 0.0,  # undo of a left swipe
 }
 POSITIVE = ("view", "dwell", "like", "fav", "share", "click")
 HALF_LIFE_DAYS = 10
@@ -64,6 +65,7 @@ def taste(s, visitor: str) -> dict:
         .limit(4000)
     ).all()
     lp_sum = lp_w = 0.0
+    decided: set = set()
     for kind, at, pid, brand, cat, color, store_id, trends, price, title in rows:
         w = WEIGHT.get(kind)
         if w is None:
@@ -75,8 +77,11 @@ def taste(s, visitor: str) -> dict:
             t["seen"][pid] += 1
         else:
             t["touched"].add(pid)
-        if kind == "skip":
-            t["bad"].add(pid)
+        # the latest decision on an item counts: a left swipe that was undone is not a "no"
+        if kind in ("skip", "unskip", "like", "fav") and pid not in decided:
+            decided.add(pid)
+            if kind == "skip":
+                t["bad"].add(pid)
         w *= _decay(at, now)
         t["b"][(brand or "").lower()] += w
         t["c"][cat] += w * 0.9
@@ -188,4 +193,21 @@ def rank(items: list[Product], t: dict, pop: dict, per: int, seed: str, swipe: b
             break
         if p.id not in used and title_key(p.brand, p.title) not in titles:
             take(p)
+    return out
+
+
+def rejected(s, visitor: str) -> set[int]:
+    """Items the visitor swiped left (and did not undo): they never come back in the feed or looks."""
+    if not visitor:
+        return set()
+    rows = s.execute(select(Event.product_id, Event.kind).where(
+        Event.visitor == visitor, Event.kind.in_(("skip", "unskip", "like", "fav")), Event.product_id.is_not(None))
+        .order_by(Event.at.desc()).limit(3000)).all()
+    seen, out = set(), set()
+    for pid, kind in rows:
+        if pid in seen:
+            continue
+        seen.add(pid)
+        if kind == "skip":
+            out.add(pid)
     return out
