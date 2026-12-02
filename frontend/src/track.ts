@@ -22,6 +22,14 @@ export const visitor: string = (() => {
   if (!v) {
     v = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-6)
     save('ulov.v', v)
+    // the owner's browser (admin password saved here) stays out of the stats even with a fresh id
+    try {
+      const tok = localStorage.getItem('ulov.admin')
+      if (tok)
+        fetch('/api/admin/me', { method: 'POST', headers: { 'content-type': 'application/json', 'x-admin': tok }, body: JSON.stringify({ v }) })
+    } catch {
+      /* ignore */
+    }
   }
   try {
     document.cookie = `uv=${v}; max-age=${60 * 60 * 24 * 400}; path=/; samesite=lax`

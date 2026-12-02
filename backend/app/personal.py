@@ -105,12 +105,20 @@ def taste(s, visitor: str) -> dict:
 _POP: dict = {"at": 0.0, "data": {}}
 
 
+def _not_owner(s) -> list:
+    """The owner's own browsing never makes something 'popular'."""
+    from .api import owner_ids
+
+    mine = owner_ids(s)
+    return [Event.visitor.not_in(mine)] if mine else []
+
+
 def popular_ids(s, people: int = 2) -> list[int]:
     """Products several different people engaged with this week."""
     since = datetime.utcnow() - timedelta(days=7)
     rows = s.execute(
         select(Event.product_id)
-        .where(Event.at > since, Event.kind.in_(POSITIVE), Event.product_id.is_not(None))
+        .where(Event.at > since, Event.kind.in_(POSITIVE), Event.product_id.is_not(None), *_not_owner(s))
         .group_by(Event.product_id)
         .having(func.count(func.distinct(Event.visitor)) >= people)
     ).all()
@@ -124,7 +132,7 @@ def popularity(s) -> dict[int, float]:
     since = datetime.utcnow() - timedelta(days=7)
     rows = s.execute(
         select(Event.product_id, func.count(func.distinct(Event.visitor)))
-        .where(Event.at > since, Event.kind.in_(POSITIVE), Event.product_id.is_not(None))
+        .where(Event.at > since, Event.kind.in_(POSITIVE), Event.product_id.is_not(None), *_not_owner(s))
         .group_by(Event.product_id)
     ).all()
     top = max((n for _, n in rows), default=0)

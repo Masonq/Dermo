@@ -770,6 +770,39 @@ def _systemctl(*args) -> str:
         return ""
 
 
+_OWN: dict = {"at": 0.0, "ids": []}
+
+
+def owner_ids(s) -> list[str]:
+    """Visitor ids of the site owner's own browsers: never counted in stats or popularity."""
+    import time as _t
+
+    if _t.time() - _OWN["at"] > 60:
+        _OWN.update(at=_t.time(), ids=[x for x in _setting(s, "owner_visitors").split(",") if x])
+    return _OWN["ids"]
+
+
+@app.post("/api/admin/me")
+def admin_me(body: dict = Body(...), x_admin: str = Header("")):
+    """The admin opened the site in this browser: its visitor id is the owner's from now on."""
+    _admin(x_admin)
+    v = str(body.get("v", ""))[:24]
+    if not re.fullmatch(r"[a-z0-9]{6,24}", v):
+        raise HTTPException(400)
+    with session() as s:
+        ids = [x for x in _setting(s, "owner_visitors").split(",") if x]
+        if v not in ids:
+            ids = (ids + [v])[-50:]
+            row = s.get(Setting, "owner_visitors")
+            if row:
+                row.value = ",".join(ids)
+            else:
+                s.add(Setting(key="owner_visitors", value=",".join(ids)))
+            s.commit()
+        _OWN["at"] = 0
+    return {"ok": True}
+
+
 @app.get("/api/admin/overview")
 def admin_overview(x_admin: str = Header("")):
     _admin(x_admin)
@@ -796,9 +829,12 @@ def admin_overview(x_admin: str = Header("")):
                            "sale": sale, "nocat": nocat, "last_run": st.last_run.isoformat() + "Z" if st.last_run else None,
                            "ok": st.last_ok, "error": st.last_error, "minutes": (last_rep.get(st.slug) or {}).get("minutes")})
 
+        mine = owner_ids(s)
+        notme = Event.visitor.not_in(mine) if mine else Event.id > 0  # the owner's own browsing doesn't count
+
         def ev(kind, days):
             q = select(func.count(func.distinct(Event.visitor)) if kind == "visitors" else func.count()).select_from(Event)
-            q = q.where(Event.at > now - timedelta(days=days))
+            q = q.where(Event.at > now - timedelta(days=days), notme)
             if kind != "visitors":
                 q = q.where(Event.kind == kind)
             return s.scalar(q) or 0
@@ -806,10 +842,10 @@ def admin_overview(x_admin: str = Header("")):
         stats = {k: {d: ev(k, d) for d in (1, 7, 30)} for k in ("visitors", "view", "click", "fav", "share")}
         wk = now - timedelta(days=7)
         top_stores = s.execute(select(Store.name, func.count()).select_from(Event).join(Product, Product.id == Event.product_id)
-                               .join(Store, Store.id == Product.store_id).where(Event.kind == "click", Event.at > wk)
+                               .join(Store, Store.id == Product.store_id).where(Event.kind == "click", Event.at > wk, notme)
                                .group_by(Store.name).order_by(func.count().desc())).all()
         top_items = s.execute(select(Product.id, Product.title, Product.brand, Product.image, func.count()).select_from(Event)
-                              .join(Product, Product.id == Event.product_id).where(Event.kind.in_(["click", "view", "fav"]), Event.at > wk)
+                              .join(Product, Product.id == Event.product_id).where(Event.kind.in_(["click", "view", "fav"]), Event.at > wk, notme)
                               .group_by(Product.id, Product.title, Product.brand, Product.image)
                               .order_by(func.count().desc()).limit(10)).all()
         days = []
@@ -817,8 +853,8 @@ def admin_overview(x_admin: str = Header("")):
             a = (now - timedelta(days=d)).replace(hour=0, minute=0, second=0, microsecond=0)
             b = a + timedelta(days=1)
             days.append({"d": a.date().isoformat(),
-                         "v": s.scalar(select(func.count(func.distinct(Event.visitor))).where(Event.at >= a, Event.at < b)) or 0,
-                         "c": s.scalar(select(func.count()).select_from(Event).where(Event.kind == "click", Event.at >= a, Event.at < b)) or 0})
+                         "v": s.scalar(select(func.count(func.distinct(Event.visitor))).where(Event.at >= a, Event.at < b, notme)) or 0,
+                         "c": s.scalar(select(func.count()).select_from(Event).where(Event.kind == "click", Event.at >= a, Event.at < b, notme)) or 0})
     du = shutil.disk_usage("/")
     nxt = _systemctl("show", "ulov-scrape.timer", "-p", "NextElapseUSecRealtime", "--value")
     running = _systemctl("is-active", "ulov-scrape.service") in ("active", "activating")
@@ -831,6 +867,7 @@ def admin_overview(x_admin: str = Header("")):
         pass
     return {
         "stores": stores,
+        "owners": len(mine),
         "stats": stats,
         "days": days,
         "top_stores": [{"n": n, "c": c} for n, c in top_stores],

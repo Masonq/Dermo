@@ -2,6 +2,7 @@ import { IconEye, IconEyeOff, IconPlayerPlay, IconRefresh, IconSearch, IconTrash
 import { useCallback, useEffect, useState } from 'react'
 import { rsdShort } from '../api'
 import Logo from '../components/Logo'
+import { visitor } from '../track'
 
 const KEY = 'ulov.admin'
 type Tab = 'home' | 'stores' | 'products' | 'nocat' | 'health'
@@ -16,6 +17,7 @@ async function call<T>(path: string, opts: RequestInit = {}): Promise<T> {
 
 type Overview = {
   stores: { slug: string; name: string; color: string; enabled: boolean; active: number; sale: number; nocat: number; last_run: string | null; ok: boolean | null; error: string; minutes: number | null }[]
+  owners: number
   stats: Record<string, Record<string, number>>
   days: { d: string; v: number; c: number }[]
   top_stores: { n: string; c: number }[]
@@ -48,7 +50,11 @@ export default function Admin() {
       })
   }, [])
   useEffect(() => {
-    if (ok) load()
+    if (!ok) return
+    // this browser is the owner's: its visits never count in the stats
+    call('/api/admin/me', { method: 'POST', body: JSON.stringify({ v: visitor }) })
+      .catch(() => {})
+      .finally(load)
   }, [ok, load])
   useEffect(() => {
     document.title = 'Snizz — админка'
@@ -137,6 +143,10 @@ function Stats({ ov }: { ov: Overview }) {
           </div>
         ))}
       </div>
+      <p className="adm-note">
+        Твои просмотры не считаются — исключено устройств: <b>{ov.owners}</b>. Чтобы исключить ещё одно (телефон, ноутбук), открой
+        на нём админку один раз.
+      </p>
       <h3>Посетители по дням</h3>
       <div className="bars">
         {ov.days.map((d) => (
