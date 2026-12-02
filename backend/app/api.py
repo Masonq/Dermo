@@ -576,12 +576,16 @@ def _reel(out: dict, pools: dict, rnd) -> dict:
 
 def _look_out(style: dict, look: dict, stores, mine, name="", why="", ai=False) -> dict:
     items = [(sl, look[sl][0] if isinstance(look[sl], tuple) else look[sl]) for sl in styling.SLOT_ORDER if sl in look]
+    # how well each piece fits the style and season (from the stylist score), shown as "match"
+    fits = {sl: (look[sl][1] if isinstance(look[sl], tuple) else 1.0) for sl in look}
+    match = {sl: int(min(99, max(80, round(80 + (f - 0.6) * 9)))) for sl, f in fits.items()}
     prods = [p for _, p in items]
     if not name:
         name, why = styling.look_name(style, prods)
     return {
         "style": style["k"], "name": name, "why": why, "ai": ai,
-        "items": [{"slot": sl, "label": styling.SLOT_LABEL[sl], **_card(p, stores[p.store_id], mine)} for sl, p in items],
+        "items": [{"slot": sl, "label": styling.SLOT_LABEL[sl], "m": match.get(sl, 0), **_card(p, stores[p.store_id], mine)}
+                  for sl, p in items],
         "total": round(sum(p.price for p in prods)),
         "saved": round(sum((p.old_price or p.price) - p.price for p in prods)),
     }

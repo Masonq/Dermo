@@ -8,6 +8,9 @@ import { toggleFav, useFavs, useProfile } from '../state'
 import { ev } from '../track'
 
 const BUDGETS = [5000, 8000, 12000, 20000]
+// one piece every STEP ms: drop (0–500), scan (450–1070), match badge, then the next piece
+const STEP = 430
+const PIECE = 1100
 const PICK: Record<string, string> = { outer: 'jaknu', top: 'gornji deo', bottom: 'donji deo', dress: 'haljinu', shoes: 'obuću' }
 // board tiles are wide: show the garment, not the face
 const TILE_FOCUS: Record<string, string> = { top: '50% 62%', outer: '50% 45%', dress: '50% 45%' }
@@ -170,8 +173,8 @@ export default function Outfit() {
         )
         .then(async (r) => {
           if (id !== req.current) return
-          // the reel only looks good with its photos ready: give them a moment to load
-          if (!('error' in r)) await preload([...Object.values(r.reel ?? {}).flat(), ...r.items.map((c) => c.i)], 900)
+          // the pieces drop in only once their photos are ready
+          if (!('error' in r)) await preload(r.items.map((c) => c.i), 1200)
           if (id !== req.current) return
           if (!('error' in r)) r.items.forEach((c) => shownIds.push(c.id))
           if ('error' in r) {
@@ -191,7 +194,7 @@ export default function Outfit() {
                 setDir(0)
                 return -1
               }),
-            3400,
+            5200,
           )
           if (reset) {
             setHist([r])
@@ -263,8 +266,6 @@ export default function Outfit() {
     const l = hist[hi]
     if (fresh !== hi || !l) return
     const n = l.items.length
-    const all = (l.reel && Object.values(l.reel).flat()) || []
-    all.forEach((u) => (new Image().src = u))
     setLanded(0)
     const timers: ReturnType<typeof setTimeout>[] = []
     for (let i = 0; i < n; i++)
@@ -272,15 +273,15 @@ export default function Outfit() {
         setTimeout(() => {
           setLanded(i + 1)
           navigator.vibrate?.(7)
-        }, 820 + i * 360),
+        }, i * STEP + PIECE),
       )
-    timers.push(setTimeout(() => setLanded(99), 820 + n * 360 + 700))
+    timers.push(setTimeout(() => setLanded(99), (n - 1) * STEP + PIECE + 1500))
     // items looked through, counting up while the reel runs
     const target = l.scanned || 120
     const t0 = performance.now()
     let raf = 0
     const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / (820 + n * 360))
+      const k = Math.min(1, (t - t0) / ((n - 1) * STEP + PIECE))
       setScan(Math.round(target * (1 - Math.pow(1 - k, 2))))
       if (k < 1) raf = requestAnimationFrame(tick)
     }
@@ -453,36 +454,34 @@ export default function Outfit() {
             ref={boardEl}
           >
             {look.items.map((c, i) => {
-              const reel = fresh === hi && landed !== 99 ? look.reel?.[c.slot] ?? [] : []
-              const spinning = landed !== 99 && i >= landed && fresh === hi
-              const justLanded = fresh === hi && landed !== 99 && i < landed
+              // flat-lay + scanner: the piece drops onto the board like a cut-out photo, a lime line scans it sharp
+              const fx = fresh === hi && landed !== 99
+              const pos = c.fit ? undefined : { objectPosition: TILE_FOCUS[c.slot] ?? focus(c)?.objectPosition }
               return (
-              <button
-                key={c.slot}
-                className={
-                  'tile g' + area[i] + (c.fit ? ' contain' : '') + (c.slot === 'shoes' ? ' shoes' : '') + (locked[c.slot] === c.id ? ' locked' : '') +
-                  (spinning ? ' spinning' + (i === landed ? ' slow' : '') : '') + (justLanded ? ' landed' : '')
-                }
-                style={{ ['--n' as string]: Math.max(1, reel.length) }}
-                onClick={() => !drag.current.moved && !spinning && setSheet(i)}
-                aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
-              >
-                {spinning && reel.length > 0 ? (
-                  <span className="reel" aria-hidden="true">
-                    <span className="strip">
-                      {[...reel, ...reel].map((u, k) => (
-                        <img key={k} src={u} alt="" draggable={false} />
-                      ))}
-                    </span>
+                <button
+                  key={c.slot}
+                  className={
+                    'tile g' + area[i] + (c.fit ? ' contain' : '') + (c.slot === 'shoes' ? ' shoes' : '') + (locked[c.slot] === c.id ? ' locked' : '') +
+                    (fx ? ' fx' : '')
+                  }
+                  style={{ ['--d' as string]: `${i * STEP}ms`, ['--r' as string]: `${i % 2 ? 9 : -9}deg` }}
+                  onClick={() => !drag.current.moved && setSheet(i)}
+                  aria-label={`${c.label}: ${c.b} ${c.t}, ${rsdShort(c.p)} RSD — zameni`}
+                >
+                  {fx && <img className="ghost" src={c.i} alt="" draggable={false} style={pos} aria-hidden="true" />}
+                  <img src={c.i} alt="" draggable={false} style={pos} />
+                  {fx && (
+                    <>
+                      <span className="scangrid" aria-hidden="true" />
+                      <span className="scanline" aria-hidden="true" />
+                      {!!c.m && <span className="match">✓ {c.m}% match</span>}
+                    </>
+                  )}
+                  <span className="tag">
+                    {c.label} · {rsdShort(c.p)}
                   </span>
-                ) : (
-                  <img src={c.i} alt="" draggable={false} style={c.fit ? undefined : { objectPosition: TILE_FOCUS[c.slot] ?? focus(c)?.objectPosition }} />
-                )}
-                <span className="tag">
-                  {spinning ? `${c.label}…` : `${c.label} · ${rsdShort(c.p)}`}
-                </span>
-                <span className="sw">{locked[c.slot] === c.id ? <IconLock size={16} /> : <IconArrowsExchange size={17} />}</span>
-              </button>
+                  <span className="sw">{locked[c.slot] === c.id ? <IconLock size={16} /> : <IconArrowsExchange size={17} />}</span>
+                </button>
               )
             })}
           </div>

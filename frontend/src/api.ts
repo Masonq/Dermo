@@ -26,7 +26,7 @@ export type Card = {
 export type Trend = { k: string; n: string; d: string; c: number; i: string[] }
 
 export type StyleCard = { k: string; n: string; d: string; i: string; f?: boolean }
-export type LookItem = Card & { slot: string; label: string }
+export type LookItem = Card & { slot: string; label: string; m?: number }
 export type Look = { style: string; name: string; why: string; ai: boolean; items: LookItem[]; total: number; saved: number; reel?: Record<string, string[]>; scanned?: number }
 
 export type StoreInfo = { slug: string; name: string; url: string; color: string; sale: number; ok: boolean | null }
