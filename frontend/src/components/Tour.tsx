@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Logo from "./Logo";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   IconCards,
@@ -222,7 +223,7 @@ export default function Tour() {
               <span style={{ ["--k" as string]: 1 }}><IconCards size={24} /></span>
               <span style={{ ["--k" as string]: 2 }}><IconHanger size={24} /></span>
               <span style={{ ["--k" as string]: 3 }}><IconHeart size={24} /></span>
-              <b>snizz</b>
+              <b className="tour-logo"><Logo /></b>
             </div>
           ) : (
             <div className="tour-burst">

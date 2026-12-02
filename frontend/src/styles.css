@@ -78,9 +78,9 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.02em; }
 
 /* ---------- logo ---------- */
 .logo { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
-.logo svg { width: 27px; height: 27px; color: var(--sale); transform: rotate(-8deg); }
+.logo svg { display: block; height: 30px; width: auto; color: var(--ink); }
 .logo b { font-size: 25px; font-weight: 800; letter-spacing: -0.05em; line-height: 1; }
-.logo.sm svg { width: 22px; height: 22px; }
+.logo.sm svg { height: 22px; }
 .logo.sm b { font-size: 20px; }
 
 /* ---------- header ---------- */
@@ -1461,3 +1461,5 @@ html.light { --skg: linear-gradient(100deg, var(--sk1) 40%, var(--sk2) 50%, var(
 .sk-chips { display: flex; gap: 8px; margin-top: 22px; }
 .sk-chips .line { width: 50px; height: 42px; margin: 0; border-radius: 12px; }
 .sk-info .line.btn { height: 56px; margin-top: 22px; border-radius: 18px; }
+.logo-mark { display: block; width: 100%; height: 100%; color: var(--ink); }
+.tour-logo .logo svg { height: 30px; }

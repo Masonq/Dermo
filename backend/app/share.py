@@ -51,20 +51,17 @@ def _photo(url: str) -> Image.Image | None:
 
 def story_png(p, store, site: str) -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
-    out = CACHE / f"s2-{p.id}-{round(p.price)}.png"  # s2: Snizz branding
+    out = CACHE / f"s3-{p.id}-{round(p.price)}.png"  # s2: Snizz branding
     if out.exists():
         return out
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
 
-    # logo
-    tag = Image.new("RGBA", (56, 56), (0, 0, 0, 0))
-    td = ImageDraw.Draw(tag)
-    td.polygon([(4, 10), (10, 4), (30, 4), (52, 26), (52, 32), (32, 52), (26, 52), (4, 30)], fill=SALE)
-    td.ellipse((13, 13, 23, 23), fill=BG)
-    tag = tag.rotate(8, resample=Image.BICUBIC)
-    img.paste(tag, (70, 90), tag)
-    d.text((140, 86), "snizz", font=_font(62, 820), fill=INK)
+    # logo: the Snizz wordmark (rendered from the same vector as the site's logo)
+    mark = Image.open(Path(__file__).parent / "assets" / "wordmark.png").convert("RGBA")
+    mh = 62
+    mark = mark.resize((round(mark.width * mh / mark.height), mh), Image.LANCZOS)
+    img.paste(mark, (72, 80), mark)
     d.text((W - 72, 104), "popusti u tvojoj veličini", font=_font(30, 560), fill=MUTED, anchor="ra")
 
     # photo card
